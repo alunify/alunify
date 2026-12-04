@@ -1,4 +1,4 @@
-/* Alunify app logic. Demo build: data is stored in the browser (localStorage), not on a server. */
+/* Alunify app logic. Sign-in and shared data run through Supabase. */
 
 var STAFF=[{id:"m",name:"Maya",role:"All breeds"},{id:"j",name:"Jo",role:"Small and medium dogs"},{id:"d",name:"Dre",role:"All breeds, hand-stripping"}];
 var SVC={"Full groom":1,"Maintenance groom":.8,"De-shed treatment":.9,"Bath and brush":.6,"Wash and dry":.55,"Nail trim and tidy":.25,"Puppy intro":.5,"Other":.75};
@@ -32,8 +32,6 @@ appts=[
 {id:"a7",pet:"p5",staff:"j",date:off(1),start:540,dur:75,svc:"Full groom",status:"Booked",rec:6,note:""},
 {id:"a8",pet:"p6",staff:"m",date:off(3),start:480,dur:105,svc:"Bath and brush",status:"Booked",rec:8,note:""}];
 sent={}}
-function load(){try{var s=localStorage.getItem("pawsted-org-"+ORG);if(s){var o=JSON.parse(s);pets=o.pets;appts=o.appts;sent=o.sent;return}}catch(e){}if(orgOf(ORG).sample)seed();else{pets=[];appts=[];sent={}}}
-function save(){if(!ORG)return;try{localStorage.setItem("pawsted-org-"+ORG,JSON.stringify({pets:pets,appts:appts,sent:sent}))}catch(e){}}
 function P(id){return pets.find(function(p){return p.id==id})}
 function est(p,svc){var m=BASE[sizeOf(p.w)]*COAT[p.coat]*SVC[svc]+(svc=="Nail trim and tidy"?0:p.over);return Math.max(15,Math.round(m/5)*5)}
 function vaxIssues(p,date){if(!p.vax.length)return ["No vaccine record on file"];return p.vax.filter(function(v){return v[1]<=date}).map(function(v){return v[0]+(v[1]<off(0)?" expired ":" expires ")+hm2(v[1])})}
@@ -190,107 +188,192 @@ function flush(){cl.forEach(function(x){x.n=ends.length;out.push(x)});cl=[];ends
 L.forEach(function(a){if(cl.length&&a.start>=mx)flush();var l=0;while(l<ends.length&&ends[l]>a.start)l++;ends[l]=a.start+a.dur;mx=Math.max(mx,a.start+a.dur);cl.push({a:a,l:l})});
 flush();return out}
 function pickStaff(id){view.staff=(id&&view.staff!=id)?id:null;render()}
-var PL=null,U=null,ORG=null,SESS=null,DEMO=[["Platform owner","owner@alunify.com","owner123"],["Org A admin (Aidan)","aidan@alunify.com","demo123"],["Org A staff (Maya)","maya@alunify.com","demo123"],["Org A staff (Jo)","jo@alunify.com","demo123"],["Org B admin (Sam)","sam@alunify.com","demo123"]];
-function plSeed(){var d=off(-30),u=function(id,o,n,e,r,g,s,sm){return{id:id,org:o,name:n,email:e,pw:"demo123",role:r,groomer:g,skills:s,small:sm,status:"active",created:d}};
-return{orgs:[{id:"o1",name:"Paws and Bubbles Grooming",code:"PAWS-7K2M",status:"active",sample:true,created:d},{id:"o2",name:"Muddy Paws Mobile",code:"MUDD-4Q9X",status:"active",sample:false,created:d}],
-users:[{id:"u0",org:null,name:"Platform Owner",email:"owner@alunify.com",pw:"owner123",role:"owner",status:"active",created:d},u("a1","o1","Aidan Sherman","aidan@alunify.com","admin",false,"",false),u("m","o1","Maya Lopez","maya@alunify.com","staff",true,"All breeds",false),u("j","o1","Jo Reyes","jo@alunify.com","staff",true,"Small and medium dogs",true),u("d","o1","Dre Walker","dre@alunify.com","staff",true,"All breeds, hand-stripping",false),u("s1","o2","Sam Ortiz","sam@alunify.com","admin",true,"All breeds",false)],log:[],v:3}}
-function plSave(){try{localStorage.setItem("pawsted-platform",JSON.stringify(PL))}catch(e){}}
-function plFix(){if((PL.v||1)>=3)return;if((PL.v||1)<2)plFix2();var E={u0:"owner@alunify.com",a1:"aidan@alunify.com",m:"maya@alunify.com",j:"jo@alunify.com",d:"dre@alunify.com",s1:"sam@alunify.com"};PL.users.forEach(function(x){if(E[x.id])x.email=E[x.id]});PL.v=3;plSave()}
-function plFix2(){var m=PL.users.find(function(x){return x.id=="m"});if(m&&m.role=="admin")m.role="staff";
-if(PL.orgs.some(function(o){return o.id=="o1"})&&!PL.users.some(function(x){return x.email=="aidan@pawsandbubbles.demo"}))PL.users.push({id:"a1",org:"o1",name:"Aidan Sherman",email:"aidan@pawsandbubbles.demo",pw:"demo123",role:"admin",groomer:false,skills:"",small:false,status:"active",created:off(0)});
-PL.v=2;plSave()}
-function plLoad(){try{var s=localStorage.getItem("pawsted-platform");if(s){PL=JSON.parse(s);plFix();return}}catch(e){}PL=plSeed();plSave()}
-function sGet(){try{return sessionStorage.getItem("pawsted-sess")}catch(e){return SESS}}
-function sSet(v){SESS=v;try{if(v)sessionStorage.setItem("pawsted-sess",v);else sessionStorage.removeItem("pawsted-sess")}catch(e){}}
-function orgOf(id){return PL.orgs.find(function(o){return o.id==id})}
-function addLog(m){PL.log.unshift({t:new Date().toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),m:m});PL.log=PL.log.slice(0,30)}
+/* ---------- Supabase connection (these two values are safe to publish) ---------- */
+var SB_URL="https://evtaxxfnxllgztqteyfz.supabase.co",SB_KEY="sb_publishable_a6tXlWxSZYvaNpvm8hayqg_iKag922n";
+var sb=null,U=null,ORG=null,ORGROW=null,TEAM=[],INVITES=[],ORGS=[],ALLP=[],INV=[],LOG=[],CHAN=null,POLL=null;
+var DB={ver:0,base:{pets:[],appts:[],sent:{}},timer:null,busy:false,again:false,txt:""};
+
+/* ---------- Small helpers ---------- */
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
-function tmpPw(){return "paws-"+Math.floor(1000+Math.random()*9000)}
 function mkCode(n){var l=n.replace(/[^A-Za-z]/g,"").toUpperCase().slice(0,4);while(l.length<4)l+="X";var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r="";for(var i=0;i<4;i++)r+=c.charAt(Math.floor(Math.random()*c.length));return l+"-"+r}
+function validEmail(e){return /.+@.+\..+/.test(e)}
+function fail(id,m){var e=$("#"+id);if(e)e.innerHTML='<div class="note w">'+m+'</div>'}
+function okmsg(id,m){var e=$("#"+id);if(e)e.innerHTML='<div class="note o">'+m+'</div>'}
+
+/* ---------- Shared data: load, save (with merge), live updates ---------- */
+function ind(t){DB.txt=t;var e=$("#sync");if(e)e.textContent=t}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function applyData(d){pets=d.pets||[];appts=d.appts||[];sent=d.sent||{}}
+function snap(){return clone({pets:pets,appts:appts,sent:sent})}
+function norms(d){return{pets:d.pets||[],appts:d.appts||[],sent:d.sent||{}}}
+function idx(l){var o={};(l||[]).forEach(function(x){o[x.id]=x});return o}
+function mergeList(b,m,t){var bm=idx(b),mm=idx(m),out=idx(t);
+Object.keys(mm).forEach(function(id){if(!bm[id]||JSON.stringify(bm[id])!=JSON.stringify(mm[id]))out[id]=mm[id]});
+Object.keys(bm).forEach(function(id){if(!mm[id])delete out[id]});
+return Object.keys(out).map(function(k){return out[k]})}
+function mergeData(b,m,t){return{pets:mergeList(b.pets,m.pets,t.pets),appts:mergeList(b.appts,m.appts,t.appts),sent:Object.assign({},t.sent||{},m.sent||{})}}
+function softRender(){if(!U||!ORG)return;var a=document.activeElement;if(a&&a.id=="ps")return;render()}
+async function loadData(){var r=await sb.from("org_data").select("data,version").eq("org_id",ORG).single();if(r.error)throw r.error;
+DB.ver=r.data.version;DB.base=clone(norms(r.data.data||{}));applyData(clone(DB.base))}
+function save(){if(!ORG)return;clearTimeout(DB.timer);DB.timer=setTimeout(push,500);ind("Saving…")}
+async function push(){DB.timer=null;if(DB.busy){DB.again=true;return}
+DB.busy=true;var ok=false;
+try{for(var i=0;i<5&&!ok;i++){var mine=snap(),r=await sb.from("org_data").update({data:mine,version:DB.ver+1,updated_by:U.id}).eq("org_id",ORG).eq("version",DB.ver).select("version");
+if(r.error)throw r.error;
+if(r.data&&r.data.length){DB.ver=r.data[0].version;DB.base=mine;ok=true;ind("Saved");break}
+var g=await sb.from("org_data").select("data,version").eq("org_id",ORG).single();if(g.error)throw g.error;
+var th=norms(g.data.data||{});DB.ver=g.data.version;applyData(mergeData(DB.base,mine,th));DB.base=clone(th);norm();softRender()}}
+catch(e){ok=false}
+DB.busy=false;if(!ok){ind("Not saved yet, retrying…");setTimeout(save,4000)}else if(DB.again){DB.again=false;save()}}
+function remote(row){if(!row||row.version<=DB.ver)return;var th=norms(row.data||{});
+if(DB.timer||DB.busy)applyData(mergeData(DB.base,snap(),th));else applyData(clone(th));
+DB.ver=row.version;DB.base=clone(th);norm();softRender()}
+async function pull(){if(!ORG)return;try{var r=await sb.from("org_data").select("data,version").eq("org_id",ORG).single();if(r.error){refreshMeta();return}remote(r.data)}catch(e){}}
+function subscribe(){if(CHAN){sb.removeChannel(CHAN);CHAN=null}
+CHAN=sb.channel("org-"+ORG).on("postgres_changes",{event:"*",schema:"public",table:"org_data",filter:"org_id=eq."+ORG},pull)
+.on("postgres_changes",{event:"*",schema:"public",table:"profiles",filter:"org_id=eq."+ORG},refreshMeta)
+.on("postgres_changes",{event:"*",schema:"public",table:"organizations",filter:"id=eq."+ORG},refreshMeta).subscribe();
+clearInterval(POLL);POLL=setInterval(pull,60000)}
+async function refreshMeta(){if(!U||U.role=="owner"||!ORG)return;
+var o=await sb.from("organizations").select("*").eq("id",ORG).maybeSingle(),p=await sb.from("profiles").select("*").eq("id",U.id).maybeSingle();
+if(o.error||p.error)return;
+if(p.data)U=p.data;if(o.data)ORGROW=o.data;
+if(!o.data||!p.data||ORGROW.status!="active"||U.status!="active"){deny("You were signed out because your account or organization is no longer active.");return}
+await loadTeam();buildStaff();softRender()}
+
+/* ---------- Sign in, create account, sign out ---------- */
 function show(w){["auth","app","own"].forEach(function(k){$("#"+k).style.display=k==w?(k=="app"?"grid":"block"):"none"})}
 function authMsg(m,ok){var e=$("#au_err");if(e)e.innerHTML='<div class="note '+(ok?'o':'w')+'">'+m+'</div>'}
 function showAuth(msg){closeSheet();show("auth");renderAuth("in");if(msg)authMsg(msg)}
-function renderAuth(mode){var h='<div class="authbox"><h1>Alunify</h1><p class="sub">Grooming scheduler</p><div class="row tabs"><button class="btn'+(mode=="in"?' p':'')+'" onclick="renderAuth(\'in\')">Sign in</button><button class="btn'+(mode=="join"?' p':'')+'" onclick="renderAuth(\'join\')">Join with a code</button></div>';
-if(mode=="in")h+='<label for="lg_e">Email</label><input id="lg_e" type="email" autocomplete="username"><label for="lg_p">Password</label><input id="lg_p" type="password" autocomplete="current-password"><div id="au_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="doLogin()">Sign in</button><div class="demo"><b>Demo accounts</b> (tap to fill in)<br>'+DEMO.map(function(d,i){return '<button class="btn sm" onclick="fillDemo('+i+')">'+d[0]+'</button>'}).join("")+'<p style="color:var(--mute);margin:8px 0 0">Employee member code for Org A: PAWS-7K2M</p></div>';
-else h+='<p style="color:var(--mute)">Ask your admin for the organization’s member code. They will approve your request before you can sign in.</p><label for="jn_c">Member code</label><input id="jn_c" placeholder="e.g. PAWS-7K2M" autocomplete="off"><label for="jn_n">Your name</label><input id="jn_n"><label for="jn_e">Email</label><input id="jn_e" type="email"><label for="jn_p">Choose a password</label><input id="jn_p" type="password" placeholder="At least 6 characters"><div id="au_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="doJoin()">Request access</button>';
+function renderAuth(mode){var h='<div class="authbox"><h1>Alunify</h1><p class="sub">Grooming scheduler</p><div class="row tabs"><button class="btn'+(mode=="in"?' p':'')+'" onclick="renderAuth(\'in\')">Sign in</button><button class="btn'+(mode=="up"?' p':'')+'" onclick="renderAuth(\'up\')">Create account</button></div>';
+if(mode=="in")h+='<label for="lg_e">Email</label><input id="lg_e" type="email" autocomplete="username"><label for="lg_p">Password</label><input id="lg_p" type="password" autocomplete="current-password"><div id="au_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="doLogin()">Sign in</button><button class="btn sm" style="margin-top:10px" onclick="forgot()">Forgot password?</button>';
+else h+='<p style="color:var(--mute)">Use the email your admin invited. If you weren’t invited by email, enter the organization’s member code. An admin approves code sign-ups before you can sign in.</p><label for="su_n">Your name</label><input id="su_n" autocomplete="name"><label for="su_e">Email</label><input id="su_e" type="email" autocomplete="username"><label for="su_p">Choose a password</label><input id="su_p" type="password" autocomplete="new-password" placeholder="At least 8 characters"><label for="su_c">Member code (only if you weren’t invited)</label><input id="su_c" placeholder="e.g. PAWS-7K2M" autocomplete="off"><div id="au_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="doSignUp()">Create account</button>';
 $("#auth").innerHTML=h+'</div>'}
-function fillDemo(i){$("#lg_e").value=DEMO[i][1];$("#lg_p").value=DEMO[i][2]}
-function doLogin(){var e=$("#lg_e").value.trim().toLowerCase(),p=$("#lg_p").value,u=PL.users.find(function(x){return x.email==e&&x.pw==p});
-if(!u)return authMsg("Email or password is incorrect.");
-if(u.status=="pending")return authMsg("Your request is waiting for an admin to approve it.");
-if(u.status=="inactive")return authMsg("This account has been deactivated. Ask your admin.");
-if(u.role!="owner"){var o=orgOf(u.org);if(o.status=="paused")return authMsg("This organization’s account is paused. Please contact Alunify support.");if(o.status=="terminated")return authMsg("This organization’s account has been closed.")}
-sSet(u.id);boot()}
-function doJoin(){var c=$("#jn_c").value.trim().toUpperCase(),n=clean($("#jn_n").value),e=clean($("#jn_e").value).toLowerCase(),p=$("#jn_p").value,o=PL.orgs.find(function(x){return x.code==c});
-if(!o)return authMsg("That member code wasn’t found. Check it with your admin.");
-if(o.status!="active")return authMsg("This organization isn’t accepting new members right now.");
-if(!n||!/.+@.+\..+/.test(e)||p.length<6)return authMsg("Enter your name, a valid email, and a password of at least 6 characters.");
-if(PL.users.some(function(x){return x.email==e}))return authMsg("That email already has an account. Try signing in.");
-PL.users.push({id:"u"+Date.now(),org:o.id,name:n,email:e,pw:p,role:"staff",groomer:false,skills:"",small:false,status:"pending",created:off(0)});plSave();
-authMsg("Request sent to "+o.name+". An admin needs to approve it before you can sign in.",1)}
-function logout(){sSet(null);U=null;ORG=null;showAuth()}
-function gate(){var u=PL.users.find(function(x){return x.id==sGet()}),o=u&&orgOf(u.org);
-if(!u||u.status!="active"||u.role=="owner"||!o||o.status!="active"){var had=!!U;sSet(null);U=null;ORG=null;showAuth(had?"You were signed out because your account or organization is no longer active.":"");return false}
-U=u;return true}
-function buildStaff(){STAFF=PL.users.filter(function(u){return u.org==ORG&&u.groomer&&u.status!="pending"}).map(function(u){return{id:u.id,name:u.name.split(" ")[0],role:u.skills||"Groomer",small:u.small,on:u.status=="active"}});
+async function doLogin(){var e=$("#lg_e").value.trim().toLowerCase(),p=$("#lg_p").value;if(!e||!p)return authMsg("Enter your email and password.");
+var r=await sb.auth.signInWithPassword({email:e,password:p});
+if(r.error)return authMsg(/confirm/i.test(r.error.message)?"Please confirm your email first. Check your inbox.":"Email or password is incorrect.");
+await boot()}
+async function doSignUp(){var n=clean($("#su_n").value),e=$("#su_e").value.trim().toLowerCase(),p=$("#su_p").value,c=$("#su_c").value.trim().toUpperCase();
+if(!n||!validEmail(e)||p.length<8)return authMsg("Enter your name, a valid email, and a password of at least 8 characters.");
+var r=await sb.auth.signUp({email:e,password:p,options:{data:{name:n,join_code:c}}});
+if(r.error){var m=r.error.message||"";return authMsg(/database error|invitation|member code/i.test(m)?"That email wasn’t invited, and the member code is missing or not valid. Ask your admin for an invitation or the current code.":/already/i.test(m)?"That email already has an account. Try signing in.":"Couldn’t create the account: "+esc(m))}
+if(r.data&&r.data.session){await boot();return}
+authMsg("Account created. Check your email to confirm it, then sign in.",1)}
+async function forgot(){var e=$("#lg_e").value.trim();if(!e)return authMsg("Type your email above first.");
+var r=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
+authMsg(r.error?"Couldn’t send the email. Try again in a minute.":"If that email has an account, a reset link is on its way.",!r.error)}
+function showReset(){show("auth");$("#auth").innerHTML='<div class="authbox"><h1>Alunify</h1><p class="sub">Choose a new password</p><label for="rp_p">New password</label><input id="rp_p" type="password" autocomplete="new-password"><div id="au_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="doReset()">Save password</button></div>'}
+async function doReset(){var p=$("#rp_p").value;if(p.length<8)return authMsg("Use at least 8 characters.");
+var r=await sb.auth.updateUser({password:p});if(r.error)return authMsg("Couldn’t save it: "+esc(r.error.message));
+history.replaceState(null,"",location.pathname);await boot()}
+async function deny(msg){try{await sb.auth.signOut()}catch(e){}U=null;ORG=null;ORGROW=null;clearInterval(POLL);if(CHAN){sb.removeChannel(CHAN);CHAN=null}showAuth(msg)}
+async function logout(){await deny("")}
+function gate(){if(U&&U.status=="active"&&U.role!="owner"&&ORGROW&&ORGROW.status=="active")return true;
+if(U)deny("You were signed out because your account or organization is no longer active.");else showAuth();return false}
+async function boot(){try{
+var s=(await sb.auth.getSession()).data.session;if(!s){U=null;showAuth();return}
+var pr=await sb.from("profiles").select("*").eq("id",s.user.id).maybeSingle();if(pr.error)throw pr.error;var P0=pr.data;
+if(!P0)return deny("This account isn’t set up yet. Ask your admin for an invitation.");
+if(P0.status=="pending")return deny("Your request is waiting for an admin to approve it.");
+if(P0.status!="active")return deny("This account is not active. Ask your admin.");
+if(P0.role=="owner"){U=P0;ORG=null;ORGROW=null;show("own");await ownerLoad();ownerV();return}
+var og=await sb.from("organizations").select("*").eq("id",P0.org_id).maybeSingle();if(og.error)throw og.error;og=og.data;
+if(!og)return deny("Your organization could not be found.");
+if(og.status=="paused")return deny("This organization’s account is paused. Please contact Alunify support.");
+if(og.status!="active")return deny("This organization’s account has been closed.");
+U=P0;ORG=P0.org_id;ORGROW=og;await loadTeam();await loadData();buildStaff();norm();
+view.tab="sched";view.day=off(0);view.staff=null;view.q="";view.pet=pets.length?pets[0].id:null;subscribe();show("app");render()}
+catch(e){showAuth("Couldn’t reach the server. Check your connection and try again.")}}
+function init(){if(!window.supabase){document.body.innerHTML='<p style="padding:24px">The sign-in service could not load. Check your connection and refresh.</p>';return}
+sb=window.supabase.createClient(SB_URL,SB_KEY);
+$("#auth").addEventListener("keydown",function(e){if(e.key=="Enter"){if($("#lg_p"))doLogin();else if($("#su_p"))doSignUp()}});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&ORG)pull()});
+$("#auth").innerHTML='<div class="authbox"><p>Loading…</p></div>';show("auth");
+sb.auth.onAuthStateChange(function(ev){if(ev=="PASSWORD_RECOVERY")showReset()});
+if(/type=recovery/.test(location.hash)){showReset();return}
+boot()}
+
+/* ---------- Team data ---------- */
+function who(){return '<div style="color:var(--mute);font-size:13px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px"><span>'+esc(ORGROW.name)+' · '+esc(U.name)+' ('+(U.role=="admin"?"Admin":"Staff")+')</span><span id="sync">'+esc(DB.txt)+'</span></div>'}
+function buildStaff(){STAFF=TEAM.filter(function(u){return u.groomer&&(u.status=="active"||u.status=="inactive")}).map(function(u){return{id:u.id,name:esc((u.name||u.email).split(" ")[0]),role:esc(u.skills||"Groomer"),small:u.small,on:u.status=="active"}});
 var st=$("#stc");if(!st){st=document.createElement("style");st.id="stc";document.head.appendChild(st)}
 st.textContent=":root{"+STAFF.map(function(s,i){return "--st-"+s.id+":var(--stc"+(i%6)+");"}).join("")+"}"}
-function boot(){U=PL.users.find(function(x){return x.id==sGet()});
-if(!U||U.status!="active"){U=null;showAuth();return}
-if(U.role=="owner"){ORG=null;show("own");ownerV();return}
-var o=orgOf(U.org);if(!o||o.status!="active"){sSet(null);U=null;showAuth();return}
-ORG=U.org;buildStaff();load();norm();view.tab="sched";view.day=off(0);view.staff=null;view.q="";view.pet=pets.length?pets[0].id:null;show("app");render()}
-function onStore(e){if(e.key=="pawsted-platform"){try{PL=JSON.parse(e.newValue)}catch(x){return}if(U){if(U.role=="owner")ownerV();else{buildStaff();render()}}}else if(ORG&&U&&e.key=="pawsted-org-"+ORG){load();norm();render()}}
-function who(){var o=orgOf(ORG);return '<div style="color:var(--mute);font-size:13px;margin-bottom:8px">'+o.name+' · '+U.name+' ('+(U.role=="admin"?"Admin":"Staff")+')</div>'}
-function teamV(){var o=orgOf(ORG),us=PL.users.filter(function(x){return x.org==ORG}),pend=us.filter(function(x){return x.status=="pending"}),act=us.filter(function(x){return x.status!="pending"});
-var h='<div class="top"><h1>Team</h1><button class="btn p" onclick="empForm()">Add employee</button></div>';
-h+='<div class="card" style="margin-bottom:14px"><h3>'+o.name+'</h3><p style="margin:8px 0">Member code <b style="font-size:20px;letter-spacing:2px">'+o.code+'</b> '+'<button class="btn sm" onclick="newCode()">New code</button></p><p style="color:var(--mute);margin:0">Share this code with employees. They choose “Join with a code” on the sign-in page, then you approve them here.</p></div>';
-if(pend.length)h+='<div class="card" style="margin-bottom:14px"><h3>Waiting for approval</h3>'+pend.map(function(x){return '<div class="msg" style="grid-template-columns:1fr auto auto"><div><b>'+x.name+'</b><p>'+x.email+'</p></div>'+B('approve',x.id,'Approve')+B('decline',x.id,'Decline')+'</div>'}).join("")+'</div>';
-h+='<div class="card"><h3>Employees</h3><table><tr><th>Name</th><th>Access</th><th>Calendar</th><th>Status</th><th></th></tr>'+act.map(function(x){return '<tr><td><b>'+x.name+'</b><br><small style="color:var(--mute)">'+x.email+'</small></td><td>'+(x.role=="admin"?"Admin":"Staff")+'</td><td>'+(x.groomer?'<span class="dot" style="--sc:var(--st-'+x.id+')"></span>Yes':"No")+'</td><td>'+(x.status=="active"?'<span class="chip o">Active</span>':'<span class="chip w">Deactivated</span>')+'</td><td>'+B('empForm',x.id,'Edit')+'</td></tr>'}).join("")+'</table></div>';
+async function loadTeam(){var r=await sb.from("profiles").select("*").eq("org_id",ORG).order("created_at");if(r.error)throw r.error;TEAM=r.data||[];
+if(U.role=="admin"){var i=await sb.from("invites").select("*").eq("org_id",ORG);INVITES=i.data||[]}else INVITES=[]}
+
+/* ---------- Team tab (admins only) ---------- */
+function teamV(){var pend=TEAM.filter(function(x){return x.status=="pending"}),act=TEAM.filter(function(x){return x.status=="active"||x.status=="inactive"});
+var h='<div class="top"><h1>Team</h1><button class="btn p" onclick="empForm()">Invite employee</button></div>';
+h+='<div class="card" style="margin-bottom:14px"><h3>'+esc(ORGROW.name)+'</h3><p style="margin:8px 0">Member code <b style="font-size:20px;letter-spacing:2px">'+esc(ORGROW.code)+'</b> <button class="btn sm" onclick="newCode()">New code</button></p><p style="color:var(--mute);margin:0">People you haven’t invited can choose “Create account” and enter this code. You approve them here before they can sign in. Only the platform owner can make someone an admin.</p></div>';
+if(pend.length)h+='<div class="card" style="margin-bottom:14px"><h3>Waiting for approval</h3>'+pend.map(function(x){return '<div class="msg" style="grid-template-columns:1fr auto auto"><div><b>'+esc(x.name)+'</b><p>'+esc(x.email)+'</p></div>'+B('approve',x.id,'Approve')+B('decline',x.id,'Decline')+'</div>'}).join("")+'</div>';
+if(INVITES.length)h+='<div class="card" style="margin-bottom:14px"><h3>Invited, not signed up yet</h3>'+INVITES.map(function(x){return '<div class="msg" style="grid-template-columns:1fr auto"><div><b>'+esc(x.name||x.email)+'</b><p>'+esc(x.email)+' · '+(x.role=="admin"?"Admin":"Staff")+'</p></div>'+B('cancelInv',x.id,'Cancel invite')+'</div>'}).join("")+'</div>';
+h+='<div class="card"><h3>Employees</h3><table><tr><th>Name</th><th>Access</th><th>Calendar</th><th>Status</th><th></th></tr>'+act.map(function(x){return '<tr><td><b>'+esc(x.name)+'</b><br><small style="color:var(--mute)">'+esc(x.email)+'</small></td><td>'+(x.role=="admin"?"Admin":"Staff")+'</td><td>'+(x.groomer?'<span class="dot" style="--sc:var(--st-'+x.id+')"></span>Yes':"No")+'</td><td>'+(x.status=="active"?'<span class="chip o">Active</span>':'<span class="chip w">Deactivated</span>')+'</td><td>'+B('empForm',x.id,'Edit')+'</td></tr>'}).join("")+'</table></div>';
 return h}
-function empForm(id){if(!U||U.role!="admin")return;var x=id?PL.users.find(function(u){return u.id==id}):{name:"",email:"",role:"staff",groomer:true,skills:"",small:false,status:"active"};
-var h='<h2>'+(id?'Edit employee':'Add employee')+'</h2><label for="em_n">Full name</label><input id="em_n" value="'+x.name+'"><label for="em_e">Email (used to sign in)</label><input id="em_e" type="email" value="'+x.email+'"'+(id?' disabled':'')+'><label for="em_p">'+(id?'New password (leave blank to keep)':'Temporary password')+'</label><input id="em_p" type="text" placeholder="At least 6 characters"'+(id?'':' value="'+tmpPw()+'"')+'><label for="em_r">Access</label><select id="em_r"><option value="staff"'+(x.role=="staff"?' selected':'')+'>Staff: calendar, pets, messages</option><option value="admin"'+(x.role=="admin"?' selected':'')+'>Admin: also manages the team</option></select>';
-h+='<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_g" style="width:22px;min-height:22px"'+(x.groomer?' checked':'')+'>Appears on the calendar as a groomer</label><label for="em_s">Skills shown under their name</label><input id="em_s" value="'+x.skills+'" placeholder="e.g. All breeds, hand-stripping"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_sm" style="width:22px;min-height:22px"'+(x.small?' checked':'')+'>Small and medium dogs only</label><div id="em_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveEmp(\''+(id||"")+'\')">Save</button>';
-if(id&&id!=U.id)h+='<button class="btn" style="width:100%;margin-top:8px" onclick="toggleEmp(\''+id+'\')">'+(x.status=="active"?'Deactivate (can no longer sign in)':'Reactivate')+'</button>';
+function empForm(id){if(!U||U.role!="admin")return;var x=id?TEAM.find(function(u){return u.id==id}):{name:"",email:"",role:"staff",groomer:true,skills:"",small:false,status:"active"};if(!x)return;
+var isAdm=x.role=="admin",h='<h2>'+(id?'Edit employee':'Invite employee')+'</h2><label for="em_n">Full name</label><input id="em_n" value="'+esc(x.name)+'"><label for="em_e">Email (used to sign in)</label><input id="em_e" type="email" value="'+esc(x.email)+'"'+(id?' disabled':'')+'><label for="em_r">Access</label><select id="em_r" disabled><option>'+(isAdm?'Admin: also manages the team':'Staff: calendar, pets, messages')+'</option></select><p style="color:var(--mute);margin:4px 0 0;font-size:13px">Only the platform owner can make someone an admin.</p>';
+h+='<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_g" style="width:22px;min-height:22px"'+(x.groomer?' checked':'')+'>Appears on the calendar as a groomer</label><label for="em_s">Skills shown under their name</label><input id="em_s" value="'+esc(x.skills)+'" placeholder="e.g. All breeds, hand-stripping"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_sm" style="width:22px;min-height:22px"'+(x.small?' checked':'')+'>Small and medium dogs only</label><div id="em_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveEmp(\''+(id||"")+'\')">'+(id?'Save':'Save invitation')+'</button>';
+if(id){h+='<button class="btn" style="width:100%;margin-top:8px" onclick="resetEmail(\''+id+'\')">Send password reset email</button>';if(id!=U.id&&!isAdm)h+='<button class="btn" style="width:100%;margin-top:8px" onclick="toggleEmp(\''+id+'\')">'+(x.status=="active"?'Deactivate (can no longer sign in)':'Reactivate')+'</button>'}
 openSheet(h)}
-function saveEmp(id){if(!U||U.role!="admin")return;var n=clean($("#em_n").value),pw=$("#em_p").value,err="",x=id?PL.users.find(function(u){return u.id==id}):null,e=x?x.email:clean($("#em_e").value).toLowerCase();
-if(!n)err="Enter a name.";else if(!x&&!/.+@.+\..+/.test(e))err="Enter a valid email.";else if(!x&&PL.users.some(function(u){return u.email==e}))err="That email is already in use.";else if((!x||pw)&&pw.length<6)err="Password needs at least 6 characters.";
-if(err){$("#em_err").innerHTML='<div class="note w">'+err+'</div>';return}
-var role=id==U.id?"admin":$("#em_r").value;
-if(!x){x={id:"u"+Date.now(),org:ORG,email:e,pw:pw,status:"active",created:off(0)};PL.users.push(x)}
-x.name=n;x.role=role;x.groomer=$("#em_g").checked;x.skills=clean($("#em_s").value);x.small=$("#em_sm").checked;if(pw)x.pw=pw;
-plSave();buildStaff();closeSheet();render()}
-function toggleEmp(id){if(!U||U.role!="admin")return;var x=PL.users.find(function(u){return u.id==id});if(!x||id==U.id)return;x.status=x.status=="active"?"inactive":"active";plSave();buildStaff();closeSheet();render()}
-function approve(id){if(!U||U.role!="admin")return;var x=PL.users.find(function(u){return u.id==id});x.status="active";plSave();buildStaff();render();empForm(id)}
-function decline(id){if(!U||U.role!="admin")return;PL.users=PL.users.filter(function(u){return u.id!=id});plSave();render()}
-function newCode(){if(!U||U.role!="admin")return;var o=orgOf(ORG);o.code=mkCode(o.name);plSave();render()}
-function petCount(id){try{var s=localStorage.getItem("pawsted-org-"+id);return s?JSON.parse(s).pets.length:(orgOf(id).sample?7:0)}catch(e){return 0}}
-function ownerV(){var h='<div class="ownwrap"><div class="top"><h1>Platform console</h1><button class="btn p" onclick="orgForm()">Add organization</button><button class="btn" onclick="logout()">Sign out</button></div><p style="color:var(--mute)">Demo only: everything is stored in this browser, not on a server. Counts only; you don’t see client or pet details here.</p>';
-h+=PL.orgs.map(function(o){var us=PL.users.filter(function(x){return x.org==o.id}),n=us.filter(function(x){return x.status=="active"}).length,pd2=us.filter(function(x){return x.status=="pending"}).length;
+async function saveEmp(id){if(!U||U.role!="admin")return;
+var n=clean($("#em_n").value),e=clean($("#em_e").value).toLowerCase(),g=$("#em_g").checked,s=clean($("#em_s").value),sm=$("#em_sm").checked,x=id?TEAM.find(function(u){return u.id==id}):null;
+if(!n)return fail("em_err","Enter a name.");
+if(!x){if(!validEmail(e))return fail("em_err","Enter a valid email.");
+if(TEAM.some(function(u){return u.email.toLowerCase()==e}))return fail("em_err","That person already has an account in your team.")}
+var r=x?await sb.rpc("admin_set_member",{uid:id,new_name:n,new_role:x.role,new_groomer:g,new_skills:s,new_small:sm,new_status:x.status}):await sb.from("invites").insert({org_id:ORG,email:e,name:n,role:"staff",groomer:g,skills:s,small:sm});
+if(r.error)return fail("em_err",/duplicate|unique/i.test(r.error.message)?"That email already has an invitation.":"Couldn’t save: "+esc(r.error.message));
+await loadTeam();buildStaff();closeSheet();render();
+if(!x)openSheet('<h2>Invitation saved</h2><p>Tell '+esc(n)+' to open Alunify, choose <b>Create account</b>, and sign up with <b>'+esc(e)+'</b>. They don’t need a member code.</p>')}
+async function toggleEmp(id){if(!U||U.role!="admin"||id==U.id)return;var x=TEAM.find(function(u){return u.id==id});if(!x)return;
+var r=await sb.rpc("admin_set_member",{uid:id,new_name:x.name,new_role:x.role,new_groomer:x.groomer,new_skills:x.skills,new_small:x.small,new_status:x.status=="active"?"inactive":"active"});
+if(r.error)return fail("em_err","Couldn’t save: "+esc(r.error.message));await loadTeam();buildStaff();closeSheet();render()}
+async function approve(id){if(!U||U.role!="admin")return;var x=TEAM.find(function(u){return u.id==id});if(!x)return;
+var r=await sb.rpc("admin_set_member",{uid:id,new_name:x.name,new_role:"staff",new_groomer:false,new_skills:"",new_small:false,new_status:"active"});
+if(r.error)return;await loadTeam();buildStaff();render();empForm(id)}
+async function decline(id){if(!U||U.role!="admin")return;var x=TEAM.find(function(u){return u.id==id});if(!x)return;
+await sb.rpc("admin_set_member",{uid:id,new_name:x.name,new_role:"staff",new_groomer:false,new_skills:"",new_small:false,new_status:"declined"});await loadTeam();render()}
+async function cancelInv(id){if(!U||U.role!="admin")return;await sb.from("invites").delete().eq("id",id);await loadTeam();render()}
+async function newCode(){if(!U||U.role!="admin")return;var r=await sb.rpc("admin_new_code");if(!r.error&&r.data)ORGROW.code=r.data;render()}
+async function resetEmail(id){var x=TEAM.find(function(u){return u.id==id});if(!x)return;
+var r=await sb.auth.resetPasswordForEmail(x.email,{redirectTo:location.origin+location.pathname});
+if(r.error)fail("em_err","Couldn’t send it. Try again in a minute.");else okmsg("em_err","Reset email sent to "+esc(x.email)+".")}
+
+/* ---------- Platform console (platform owner only) ---------- */
+async function ownerLoad(){var a=await sb.from("organizations").select("*").order("created_at"),b=await sb.from("profiles").select("id,org_id,status,role,name,email"),c=await sb.from("invites").select("*"),d=await sb.from("audit_log").select("*").order("at",{ascending:false}).limit(8);
+ORGS=a.data||[];ALLP=b.data||[];INV=c.data||[];LOG=d.data||[]}
+function ownerV(){var h='<div class="ownwrap"><div class="top"><h1>Platform console</h1><button class="btn p" onclick="orgForm()">Add organization</button><button class="btn" onclick="refreshOwner()">Refresh</button><button class="btn" onclick="logout()">Sign out</button></div><p style="color:var(--mute)">You see organizations and employee counts only, not client or pet details.</p>';
+h+=ORGS.map(function(o){var us=ALLP.filter(function(x){return x.org_id==o.id}),n=us.filter(function(x){return x.status=="active"}).length,pd2=us.filter(function(x){return x.status=="pending"}).length,iv=INV.filter(function(x){return x.org_id==o.id}).length,ad=us.filter(function(x){return x.role=="admin"&&x.status=="active"}).map(function(x){return esc(x.name)}).join(", ");
 var bt=o.status=="active"?B('orgAct',o.id+'|pause','Pause')+B('orgAct',o.id+'|terminate','Terminate'):o.status=="paused"?B('orgAct',o.id+'|resume','Resume')+B('orgAct',o.id+'|terminate','Terminate'):B('orgAct',o.id+'|restore','Reactivate')+B('orgAct',o.id+'|delete','Delete data');
-return '<div class="card" style="margin-bottom:12px"><div class="row" style="align-items:center"><div style="flex:3"><h3>'+o.name+' <span class="chip '+(o.status=="active"?"o":o.status=="paused"?"a":"w")+'">'+cap(o.status)+'</span></h3><p style="margin:6px 0 0;color:var(--mute)">Member code '+o.code+' · '+n+' active employees'+(pd2?' · '+pd2+' waiting for approval':'')+' · '+petCount(o.id)+' pets · created '+hm2(o.created)+'</p></div><div style="flex:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'+bt+B('adminForm',o.id,'Add admin')+'</div></div></div>'}).join("");
-h+='<h3 style="margin-top:20px">Activity</h3>'+(PL.log.length?PL.log.slice(0,8).map(function(x){return '<p style="margin:3px 0;color:var(--mute);font-size:14px">'+x.t+' · '+x.m+'</p>'}).join(""):'<p class="empty" style="padding:0">Nothing yet.</p>');
+return '<div class="card" style="margin-bottom:12px"><div class="row" style="align-items:center"><div style="flex:3"><h3>'+esc(o.name)+' <span class="chip '+(o.status=="active"?"o":o.status=="paused"?"a":"w")+'">'+cap(o.status)+'</span></h3><p style="margin:6px 0 0;color:var(--mute)">Member code '+esc(o.code)+' · '+n+' active employees'+(pd2?' · '+pd2+' waiting for approval':'')+(iv?' · '+iv+' invited':'')+(ad?' · Admin: '+ad:'')+' · created '+hm2(o.created_at.slice(0,10))+'</p></div><div style="flex:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'+bt+B('adminForm',o.id,'Invite admin')+'</div></div></div>'}).join("");
+if(!ORGS.length)h+='<div class="card"><p class="empty">No organizations yet. Add the first one.</p></div>';
+h+='<h3 style="margin-top:20px">Activity</h3>'+(LOG.length?LOG.map(function(x){return '<p style="margin:3px 0;color:var(--mute);font-size:14px">'+new Date(x.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+' · '+esc(x.msg)+'</p>'}).join(""):'<p class="empty" style="padding:0">Nothing yet.</p>');
 $("#own").innerHTML=h+'</div>'}
-function orgAct(k){var a=k.split("|"),o=orgOf(a[0]);
-if(a[1]=="terminate"||a[1]=="delete"){openSheet('<h2>'+(a[1]=="terminate"?"Terminate ":"Delete data for ")+o.name+'?</h2><p>'+(a[1]=="terminate"?"Everyone in this organization is locked out right away. Their data is kept until you delete it.":"This permanently removes their pets, appointments, and notes from this browser. It cannot be undone.")+'</p><button class="btn p" style="width:100%" onclick="doOrg(\''+k+'\')">Yes, '+a[1]+'</button>');return}
+async function refreshOwner(){await ownerLoad();ownerV()}
+async function log(msg){await sb.from("audit_log").insert({actor:U.id,msg:msg})}
+function orgAct(k){var a=k.split("|"),o=ORGS.find(function(x){return x.id==a[0]});
+if(a[1]=="terminate"||a[1]=="delete"){openSheet('<h2>'+(a[1]=="terminate"?"Terminate ":"Delete data for ")+esc(o.name)+'?</h2><p>'+(a[1]=="terminate"?"Everyone in this organization is locked out right away. Their data is kept until you delete it.":"This permanently removes their pets, appointments, and notes. It cannot be undone.")+'</p><div id="oa_err"></div><button class="btn p" style="width:100%" onclick="doOrg(\''+k+'\')">Yes, '+a[1]+'</button>');return}
 doOrg(k)}
-function doOrg(k){var a=k.split("|"),o=orgOf(a[0]),m={pause:["paused","Paused"],resume:["active","Resumed"],terminate:["terminated","Terminated"],restore:["active","Reactivated"]};
-if(a[1]=="delete"){try{localStorage.removeItem("pawsted-org-"+o.id)}catch(e){}o.sample=false;addLog("Deleted data for "+o.name)}else{o.status=m[a[1]][0];addLog(m[a[1]][1]+" "+o.name)}
-plSave();closeSheet();ownerV()}
-function orgForm(){openSheet('<h2>Add organization</h2><label for="of_o">Business name</label><input id="of_o"><label for="of_n">Admin name</label><input id="of_n"><label for="of_e">Admin email</label><input id="of_e" type="email"><label for="of_p">Temporary password</label><input id="of_p" value="'+tmpPw()+'"><div id="of_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveOrg()">Create organization</button>')}
-function saveOrg(){var on=clean($("#of_o").value),n=clean($("#of_n").value),e=clean($("#of_e").value).toLowerCase(),p=$("#of_p").value;
-var err=!on||!n?"Enter the business and admin names.":!/.+@.+\..+/.test(e)?"Enter a valid admin email.":p.length<6?"Password needs at least 6 characters.":PL.users.some(function(x){return x.email==e})?"That email is already in use.":"";
-if(err){$("#of_err").innerHTML='<div class="note w">'+err+'</div>';return}
-var o={id:"o"+Date.now(),name:on,code:mkCode(on),status:"active",sample:false,created:off(0)};PL.orgs.push(o);
-PL.users.push({id:"u"+Date.now(),org:o.id,name:n,email:e,pw:p,role:"admin",groomer:true,skills:"All breeds",small:false,status:"active",created:off(0)});
-addLog("Created "+on);plSave();ownerV();
-openSheet('<h2>'+on+' is ready</h2><p>Send the admin these details:</p><div class="card"><p style="margin:2px 0">Sign in: <b>'+e+'</b></p><p style="margin:2px 0">Temporary password: <b>'+p+'</b></p><p style="margin:2px 0">Member code for employees: <b>'+o.code+'</b></p></div>')}
-function adminForm(id){openSheet('<h2>Add admin to '+orgOf(id).name+'</h2><label for="af_n">Name</label><input id="af_n"><label for="af_e">Email</label><input id="af_e" type="email"><label for="af_p">Temporary password</label><input id="af_p" value="'+tmpPw()+'"><div id="af_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveAdmin(\''+id+'\')">Add admin</button>')}
-function saveAdmin(id){var n=clean($("#af_n").value),e=clean($("#af_e").value).toLowerCase(),p=$("#af_p").value;
-var err=!n?"Enter a name.":!/.+@.+\..+/.test(e)?"Enter a valid email.":p.length<6?"Password needs at least 6 characters.":PL.users.some(function(x){return x.email==e})?"That email is already in use.":"";
-if(err){$("#af_err").innerHTML='<div class="note w">'+err+'</div>';return}
-PL.users.push({id:"u"+Date.now(),org:id,name:n,email:e,pw:p,role:"admin",groomer:false,skills:"",small:false,status:"active",created:off(0)});
-addLog("Added admin "+n+" to "+orgOf(id).name);plSave();closeSheet();ownerV()}
+async function doOrg(k){var a=k.split("|"),o=ORGS.find(function(x){return x.id==a[0]}),m={pause:["paused","Paused"],resume:["active","Resumed"],terminate:["terminated","Terminated"],restore:["active","Reactivated"]},r;
+if(a[1]=="delete"){r=await sb.rpc("owner_wipe_org",{target:o.id});if(!r.error)await log("Deleted data for "+o.name)}
+else{r=await sb.from("organizations").update({status:m[a[1]][0]}).eq("id",o.id);if(!r.error)await log(m[a[1]][1]+" "+o.name)}
+if(r.error){if($("#oa_err"))fail("oa_err","Couldn’t do that: "+esc(r.error.message));return}
+closeSheet();await ownerLoad();ownerV()}
+function orgForm(){openSheet('<h2>Add organization</h2><label for="of_o">Business name</label><input id="of_o"><label for="of_n">Admin name</label><input id="of_n"><label for="of_e">Admin email</label><input id="of_e" type="email"><div id="of_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveOrg()">Create organization</button>')}
+async function saveOrg(){var on=clean($("#of_o").value),n=clean($("#of_n").value),e=clean($("#of_e").value).toLowerCase();
+if(!on||!n)return fail("of_err","Enter the business and admin names.");if(!validEmail(e))return fail("of_err","Enter a valid admin email.");
+var r=await sb.from("organizations").insert({name:on,code:mkCode(on)}).select().single();
+if(r.error)return fail("of_err","Couldn’t create it: "+esc(r.error.message));
+var i=await sb.from("invites").insert({org_id:r.data.id,email:e,name:n,role:"admin",groomer:false});
+if(i.error)return fail("of_err","The organization was created, but the invitation failed: "+esc(i.error.message));
+await log("Created "+on);await ownerLoad();ownerV();
+openSheet('<h2>'+esc(on)+' is ready</h2><p>Tell the admin to open Alunify, choose <b>Create account</b>, and sign up with <b>'+esc(e)+'</b>. They don’t need a code. Their account becomes the organization’s admin.</p><div class="card"><p style="margin:2px 0">Member code for other employees: <b>'+esc(r.data.code)+'</b></p></div>')}
+function adminForm(id){var o=ORGS.find(function(x){return x.id==id});openSheet('<h2>Invite admin to '+esc(o.name)+'</h2><label for="af_n">Name</label><input id="af_n"><label for="af_e">Email</label><input id="af_e" type="email"><div id="af_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveAdmin(\''+id+'\')">Invite admin</button>')}
+async function saveAdmin(id){var n=clean($("#af_n").value),e=clean($("#af_e").value).toLowerCase();
+if(!n)return fail("af_err","Enter a name.");if(!validEmail(e))return fail("af_err","Enter a valid email.");
+var r=await sb.from("invites").insert({org_id:id,email:e,name:n,role:"admin",groomer:false});
+if(r.error)return fail("af_err",/duplicate|unique/i.test(r.error.message)?"That email already has an invitation.":"Couldn’t save: "+esc(r.error.message));
+var o=ORGS.find(function(x){return x.id==id});await log("Invited admin "+n+" to "+o.name);await ownerLoad();ownerV();
+openSheet('<h2>Invitation saved</h2><p>Tell '+esc(n)+' to choose <b>Create account</b> in Alunify and sign up with <b>'+esc(e)+'</b>.</p>')}
 function B(fn,id,label){return '<button class="btn sm" style="margin-top:6px" onclick="'+fn+'(\''+id+'\')">'+label+'</button>'}
 function ccls(v){return /strong|will not|reactive/i.test(v)?"w":/mild|nervous/i.test(v)?"a":"o"}
 function hchips(p){var h=p.sens.map(function(s){return '<span class="chip a">Sensitive: '+s+'</span>'}).join("");if(p.nails)h+='<span class="chip '+ccls(p.nails)+'">Nails: '+p.nails+'</span>';if(p.dogs)h+='<span class="chip '+ccls(p.dogs)+'">Other dogs: '+p.dogs+'</span>';return h}
@@ -409,4 +492,4 @@ var n=r?4:1;for(var i=0;i<n;i++)appts.push({id:"a"+Date.now()+i,pet:v.p.id,staff
 v.p.every=r||v.p.every;view.day=v.date;view.tab="sched";save();closeSheet();render()}
 
 document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){if(b.dataset.t=="out"){logout();return}view.tab=b.dataset.t;closeSheet();render()}});
-$("#sheet").addEventListener("input",coInput);$("#sheet").addEventListener("change",coInput);plLoad();$("#auth").addEventListener("keydown",function(e){if(e.key=="Enter"&&$("#lg_p"))doLogin()});window.addEventListener("storage",onStore);boot();
+$("#sheet").addEventListener("input",coInput);$("#sheet").addEventListener("change",coInput);init();

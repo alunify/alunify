@@ -1,41 +1,45 @@
 # Alunify
 
-A grooming scheduler demo: calendar with color-coded groomers, pet profiles, check-in and checkout, visit reports, and multi-organization logins with a platform console.
-
-**This is a front-end demo.** All data is saved in the browser (localStorage), and passwords are stored as plain text. Do not enter real client information. A production version needs a server, a database, and a real authentication service.
+A grooming scheduler: calendar with color-coded groomers, pet profiles, check-in and checkout, visit reports, and multiple organizations with their own employees. Sign-in and shared data run through [Supabase](https://supabase.com).
 
 ## Files
 
 - `index.html`: the page
-- `alunify.css`: styles (colors and light/dark themes are in `:root`)
-- `alunify.js`: app logic
+- `alunify.css`: styles
+- `alunify.js`: app logic (includes the Supabase project URL and publishable key, which are safe to publish)
+- `supabase-setup.sql`: the database setup. Paste it into Supabase; it is not part of the website.
 
-Keep the three files in the same folder.
+Keep `index.html`, `alunify.css`, and `alunify.js` in the same folder.
+
+## One-time setup
+
+1. In Supabase, open **SQL Editor > New query**, paste all of `supabase-setup.sql`, and click **Run**.
+2. In **Authentication > URL Configuration**, set **Site URL** to your GitHub Pages address and add the same address under **Redirect URLs** (password reset links need it).
+3. Make yourself the platform owner. In the SQL Editor, run this with your email:
+
+   ```sql
+   insert into public.invites (email, name, role, groomer)
+   values ('you@example.com', 'Platform Owner', 'owner', false);
+   ```
+
+4. Open the site, choose **Create account**, and sign up with that same email. You land in the platform console.
+5. In the console, choose **Add organization**, enter the business name and its admin's name and email. That admin opens the site, chooses **Create account**, and signs up with the invited email.
+6. The admin invites employees from the **Team** tab, or shares the organization's member code. People who sign up with a code wait for the admin's approval.
+
+## How access works
+
+- **Platform owner:** adds, pauses, terminates, and reactivates organizations, and invites an organization's admin. Cannot see clients or pets.
+- **Organization admin:** invites and manages staff, approves member-code sign-ups, resets passwords by email, and deactivates staff. Cannot make anyone an admin.
+- **Staff:** calendar, pets, check-in and checkout, messages.
+- The database enforces all of this. A paused or terminated organization can no longer read or save data, even from an open page.
+
+## Before real customers
+
+- Keep **Authentication > Providers > Email > Confirm email** turned on. Invitations match by email, so confirming it prevents someone from signing up with an address they don't own.
+- Set up custom email sending (SMTP) in Supabase. The built-in sender is limited and is not meant for production.
+- Never put the Supabase **secret key** or **service_role** key in these files.
+- Texts and emails to pet owners are still a demo (the Send button only marks them as sent).
 
 ## Run locally
 
-Open `index.html` in a browser.
-
-## Publish with GitHub Pages
-
-1. Create a repository and upload these files to the main branch.
-2. Go to **Settings > Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, then save.
-4. After a minute or two the site appears at `https://YOUR-USERNAME.github.io/REPO-NAME/`.
-
-## Demo accounts
-
-| Role | Email | Password |
-|---|---|---|
-| Platform owner | owner@alunify.com | owner123 |
-| Org A admin (Aidan) | aidan@alunify.com | demo123 |
-| Org A staff (Maya) | maya@alunify.com | demo123 |
-| Org A staff (Jo) | jo@alunify.com | demo123 |
-| Org B admin (Sam) | sam@alunify.com | demo123 |
-
-Org A employee member code: `PAWS-7K2M`
-
-## Notes
-
-- Fonts load from Google Fonts, so they need an internet connection.
-- Each browser keeps its own data. Two people on different devices will not see the same appointments until a shared backend is added.
+Open `index.html` in a browser. It talks to the same Supabase project as the live site.
