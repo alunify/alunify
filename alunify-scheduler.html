@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alunify – Grooming Scheduler</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF5F6;--panel:#fff;--ink:#14323B;--mute:#5B7480;--line:#D5E2E5;--acc:#0E7C86;--acc-ink:#fff;--warn:#D9482B;--warn-bg:#FCE6E0;--ok:#2E8B57;--ok-bg:#DDF2E5;--amb:#B7791F;--amb-bg:#FBEFD2;--chip:#E3EEF0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1C21;--panel:#172A31;--ink:#E6F1F3;--mute:#93AAB3;--line:#2A424B;--acc:#3FC1CC;--acc-ink:#0F1C21;--warn:#FF8A6E;--warn-bg:#46231C;--ok:#6FD39A;--ok-bg:#1B3A2A;--amb:#F0C566;--amb-bg:#3F3216;--chip:#223940}}
+:root[data-theme="dark"]{--bg:#0F1C21;--panel:#172A31;--ink:#E6F1F3;--mute:#93AAB3;--line:#2A424B;--acc:#3FC1CC;--acc-ink:#0F1C21;--warn:#FF8A6E;--warn-bg:#46231C;--ok:#6FD39A;--ok-bg:#1B3A2A;--amb:#F0C566;--amb-bg:#3F3216;--chip:#223940}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.45 "Nunito Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{display:grid;grid-template-columns:92px 1fr;height:100%}
+nav{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px}
+.logo{font:600 15px Fredoka,sans-serif;color:var(--acc);margin-bottom:10px;text-align:center}
+nav button{width:76px;border:0;background:none;border-radius:14px;padding:10px 4px;color:var(--mute);font-weight:700;font-size:13px}
+nav button b{display:block;font-size:22px;line-height:1.2}
+nav button.on{background:var(--chip);color:var(--acc)}
+main{overflow:auto;padding:18px 22px 40px;position:relative}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.top h1{font-size:26px;margin-right:auto}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:9px 14px;font-weight:700;min-height:44px}
+.btn.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn.sm{min-height:36px;padding:5px 10px;font-size:13px}
+.cal{display:grid;grid-template-columns:52px repeat(3,minmax(170px,1fr));background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:auto}
+.chd{position:sticky;top:0;background:var(--panel);z-index:3;padding:10px;border-bottom:1px solid var(--line);font-weight:700}
+.chd small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.col{position:relative;height:792px;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,transparent 0,transparent 87px,var(--line) 87px,var(--line) 88px)}
+.tcol{position:relative;height:792px}
+.tcol span{position:absolute;right:6px;font-size:11px;color:var(--mute);transform:translateY(-7px)}
+.ap{position:absolute;left:4px;right:4px;border-radius:10px;padding:5px 8px;background:var(--chip);border:1px solid var(--line);border-left:6px solid var(--sc,var(--acc));background:color-mix(in srgb,var(--sc,var(--acc)) 14%,var(--panel));overflow:hidden;text-align:left;font-size:13px;line-height:1.3;width:calc(100% - 8px)}
+.ap b{display:block}
+.ap.s-Completed,.ap.s-Ready{opacity:.65}.ap.s-No-show{opacity:.5;text-decoration:line-through}
+.ap.flag{box-shadow:inset 0 0 0 2px var(--warn)}
+.chip{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--chip);margin:2px 3px 2px 0}
+.chip.w{background:var(--warn-bg);color:var(--warn)}.chip.o{background:var(--ok-bg);color:var(--ok)}.chip.a{background:var(--amb-bg);color:var(--amb)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.split{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:16px;align-items:start}
+.plist button{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.plist button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.plist small{color:var(--mute)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:700;color:var(--mute);font-size:13px}
+.msg{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.msg p{margin:2px 0 0;color:var(--mute);font-size:14px;white-space:pre-line}
+#sheet{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);padding:calc(18px + env(safe-area-inset-top,0px)) 18px calc(24px + env(safe-area-inset-bottom,0px));overflow:auto;transform:translateX(105%);transition:transform .2s;z-index:10;box-shadow:-8px 0 30px rgba(0,0,0,.15)}
+#sheet.open{transform:none}
+label{display:block;font-weight:700;font-size:13px;margin:12px 0 4px}
+select,input,textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px;min-height:44px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.note{padding:9px 12px;border-radius:10px;margin:10px 0;font-size:14px}
+.note.w{background:var(--warn-bg);color:var(--warn)}.note.o{background:var(--ok-bg);color:var(--ok)}
+.empty{color:var(--mute);padding:20px 0}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+:root{--st-m:#0E7C86;--st-j:#C26A12;--st-d:#7B4FD0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--st-m:#3FC1CC;--st-j:#F0A44F;--st-d:#B39BFF}}
+:root[data-theme="dark"]{--st-m:#3FC1CC;--st-j:#F0A44F;--st-d:#B39BFF}
+:root{--stc0:#0E7C86;--stc1:#C26A12;--stc2:#7B4FD0;--stc3:#C2437A;--stc4:#3D8B37;--stc5:#2F6FD0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--stc0:#3FC1CC;--stc1:#F0A44F;--stc2:#B39BFF;--stc3:#F08AB5;--stc4:#8FD67F;--stc5:#7FB0FF}}
+:root[data-theme="dark"]{--stc0:#3FC1CC;--stc1:#F0A44F;--stc2:#B39BFF;--stc3:#F08AB5;--stc4:#8FD67F;--stc5:#7FB0FF}
+#auth,#own{display:none;height:100%;overflow:auto}
+#auth{padding:calc(28px + env(safe-area-inset-top,0px)) 16px 30px}
+.authbox{max-width:430px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.authbox h1{color:var(--acc);font-size:30px}.authbox .sub{color:var(--mute);margin:2px 0 0}
+.tabs{margin:14px 0 4px}.demo{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:14px}.demo .btn{margin:4px 6px 0 0}
+.ownwrap{max-width:920px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 22px 40px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--sc);margin-right:7px}
+.pill{flex:0 0 auto;display:inline-flex;align-items:center}.pill small{color:var(--mute);font-weight:400;margin-left:6px}
+.pill.on{background:color-mix(in srgb,var(--sc) 20%,var(--panel));border-color:var(--sc)}
+button.chd{border:0;border-top:4px solid var(--sc);border-bottom:1px solid var(--line);text-align:left;cursor:pointer;min-height:58px;font-family:inherit;color:inherit}
+@media (max-width:700px){.app{grid-template-columns:1fr;grid-template-rows:1fr auto}nav{flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--line);order:2;padding:6px}.logo{display:none}.split{grid-template-columns:1fr}main{padding:14px}}
+</style>
+</head>
+<body>
+<div id="auth"></div><div id="own"></div><div class="app" id="app" style="display:none">
+<nav aria-label="Main">
+<div class="logo">Alunify</div>
+<button data-t="sched" class="on"><b>📅</b>Schedule</button>
+<button data-t="pets"><b>🐾</b>Pets</button>
+<button data-t="msgs"><b>💬</b>Messages</button>
+<button data-t="team" id="navTeam" style="display:none"><b>👥</b>Team</button><button data-t="out" style="margin-top:auto"><b>🚪</b>Sign out</button></nav>
+<main id="main"></main>
+</div>
+<aside id="sheet" aria-label="Details"></aside>
+<script>
+var STAFF=[{id:"m",name:"Maya",role:"All breeds"},{id:"j",name:"Jo",role:"Small and medium dogs"},{id:"d",name:"Dre",role:"All breeds, hand-stripping"}];
+var SVC={"Full groom":1,"Maintenance groom":.8,"De-shed treatment":.9,"Bath and brush":.6,"Wash and dry":.55,"Nail trim and tidy":.25,"Puppy intro":.5,"Other":.75};
+var BASE={S:60,M:75,L:100},COAT={Short:.8,Medium:1,Long:1.2,Doodle:1.4};
+var STATUS=["Booked","Confirmed","Checked in","In progress","Ready","Completed","No-show"];
+var START=480,END=1020,PX=88/60;
+function key(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function off(n){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return key(d)}
+function pd(k){return new Date(k+"T12:00:00")}
+function addDays(k,n){var d=pd(k);d.setDate(d.getDate()+n);return key(d)}
+function hm(m){var h=Math.floor(m/60),mm=m%60;return (h%12||12)+":"+String(mm).padStart(2,"0")+(h<12?" am":" pm")}
+function sizeOf(w){return w<20?"S":w<50?"M":"L"}
+var SIZE={S:"Small",M:"Medium",L:"Large"};
+var pets,appts,sent,view={tab:"sched",day:off(0),pet:"p1",q:""};
+function seed(){
+pets=[
+{id:"p1",name:"Biscuit",breed:"Goldendoodle",w:52,coat:"Doodle",born:2020,owner:"Priya Nair",phone:"(559) 555-0142",t:["Anxious","Dislikes dryers"],notes:"Sensitive ears. Owner wants a teddy-bear face.",over:20,every:6,vax:[["Rabies",off(200)],["Bordetella",off(-12)],["DHPP",off(300)]],last:off(-40),lastNote:"#5 blade body, scissor face. Matting behind ears (mild)."},
+{id:"p2",name:"Mochi",breed:"Shih Tzu",w:14,coat:"Long",born:2018,owner:"Dana Whitfield",phone:"(559) 555-0177",t:["Loves treats"],notes:"Short topknot, no bows.",over:0,every:6,vax:[["Rabies",off(90)],["Bordetella",off(120)]],last:off(-41),lastNote:"#7 blade, topknot. Great behavior."},
+{id:"p3",name:"Tank",breed:"Bernese Mountain Dog",w:105,coat:"Long",born:2019,owner:"Luis Ortega",phone:"(559) 555-0119",t:["Needs two people","Heavy shedder"],notes:"Bath, blow-out, and de-shed only.",over:30,every:8,vax:[["Rabies",off(40)],["Bordetella",off(60)]],last:off(-58),lastNote:"De-shed treatment, 2 passes. Hip pain, use the ramp."},
+{id:"p4",name:"Pickles",breed:"Miniature Schnauzer",w:16,coat:"Medium",born:2021,owner:"Kim Tran",phone:"(559) 555-0188",t:["Bites if rushed","Muzzle"],notes:"Muzzle on for nails and face.",over:10,every:5,vax:[["Rabies",off(150)],["Bordetella",off(18)]],last:off(-34),lastNote:"Hand-stripped back, clippers on legs."},
+{id:"p5",name:"Luna",breed:"Cavapoo",w:18,coat:"Doodle",born:2022,owner:"Priya Nair",phone:"(559) 555-0142",t:[],notes:"Puppy cut, 1 inch.",over:0,every:6,vax:[["Rabies",off(250)],["Bordetella",off(80)]],last:off(-20),lastNote:"1 inch all over. First time sitting still."},
+{id:"p6",name:"Rex",breed:"German Shepherd",w:78,coat:"Medium",born:2017,owner:"Tom Briggs",phone:"(559) 555-0133",t:["Reactive to other dogs"],notes:"Book first slot of the day.",over:15,every:8,vax:[["Rabies",off(-3)],["Bordetella",off(30)]],last:off(-65),lastNote:"Bath and de-shed."},
+{id:"p7",name:"Nori",breed:"Pomeranian",w:7,coat:"Long",born:2023,owner:"Aiko Mori",phone:"(559) 555-0160",t:["Nervous with clippers"],notes:"Scissor only if possible.",over:0,every:6,vax:[["Rabies",off(200)],["Bordetella",off(45)]],last:off(-30),lastNote:"Scissor trim, bath."}];
+appts=[
+{id:"a1",pet:"p6",staff:"m",date:off(0),start:480,dur:105,svc:"Bath and brush",status:"Checked in",rec:0,note:""},
+{id:"a2",pet:"p2",staff:"j",date:off(0),start:510,dur:60,svc:"Full groom",status:"In progress",rec:6,note:""},
+{id:"a3",pet:"p1",staff:"m",date:off(0),start:630,dur:165,svc:"Full groom",status:"Confirmed",rec:6,note:""},
+{id:"a4",pet:"p4",staff:"d",date:off(0),start:600,dur:90,svc:"Full groom",status:"Confirmed",rec:5,note:""},
+{id:"a5",pet:"p7",staff:"j",date:off(0),start:660,dur:60,svc:"Full groom",status:"Booked",rec:6,note:""},
+{id:"a6",pet:"p3",staff:"d",date:off(0),start:780,dur:150,svc:"Bath and brush",status:"Booked",rec:8,note:""},
+{id:"a7",pet:"p5",staff:"j",date:off(1),start:540,dur:75,svc:"Full groom",status:"Booked",rec:6,note:""},
+{id:"a8",pet:"p6",staff:"m",date:off(3),start:480,dur:105,svc:"Bath and brush",status:"Booked",rec:8,note:""}];
+sent={}}
+function load(){try{var s=localStorage.getItem("pawsted-org-"+ORG);if(s){var o=JSON.parse(s);pets=o.pets;appts=o.appts;sent=o.sent;return}}catch(e){}if(orgOf(ORG).sample)seed();else{pets=[];appts=[];sent={}}}
+function save(){if(!ORG)return;try{localStorage.setItem("pawsted-org-"+ORG,JSON.stringify({pets:pets,appts:appts,sent:sent}))}catch(e){}}
+function P(id){return pets.find(function(p){return p.id==id})}
+function est(p,svc){var m=BASE[sizeOf(p.w)]*COAT[p.coat]*SVC[svc]+(svc=="Nail trim and tidy"?0:p.over);return Math.max(15,Math.round(m/5)*5)}
+function vaxIssues(p,date){if(!p.vax.length)return ["No vaccine record on file"];return p.vax.filter(function(v){return v[1]<=date}).map(function(v){return v[0]+(v[1]<off(0)?" expired ":" expires ")+hm2(v[1])})}
+function hm2(k){return pd(k).toLocaleDateString("en-US",{month:"short",day:"numeric"})}
+function age(p){var a=new Date().getFullYear()-p.born;return a+(a==1?" yr":" yrs")}
+function tchips(p){return p.t.map(function(t){var bad=/bite|muzzle|reactive|two people/i.test(t);return '<span class="chip '+(bad?"w":"")+'">'+t+'</span>'}).join("")}
+function flagged(p,date){return vaxIssues(p,date).length>0||p.medical.some(function(m){return !m.done})||p.issues.some(function(x){return !x.done})||/^Reactive/.test(p.dogs)||p.t.some(function(t){return /bite|muzzle|reactive/i.test(t)})}
+function futureAppt(pid){return appts.some(function(a){return a.pet==pid&&a.date>=off(0)&&a.status!="No-show"})}
+
+function render(){if(!gate())return;$("#navTeam").style.display=U.role=="admin"?"":"none";
+document.querySelectorAll("nav button").forEach(function(b){b.classList.toggle("on",b.dataset.t==view.tab)});
+var m=$("#main");m.innerHTML=who()+(view.tab=="sched"?sched():view.tab=="pets"?petsV():view.tab=="team"&&U.role=="admin"?teamV():msgs())}
+function $(s){return document.querySelector(s)}
+
+function sched(){if(!STAFF.some(function(s){return s.on}))return '<div class="top"><h1>Schedule</h1></div><div class="card"><p>No groomers yet. '+(U.role=="admin"?'Add employees in the Team tab and tick “Appears on the calendar as a groomer”.':'Ask an admin to add a groomer.')+'</p></div>';
+var day=appts.filter(function(a){return a.date==view.day});
+var d=pd(view.day),label=d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+var h='<div class="top"><h1>'+label+'</h1><button class="btn" onclick="go(-1)" aria-label="Previous day">‹</button><button class="btn" onclick="view.day=off(0);render()">Today</button><button class="btn" onclick="go(1)" aria-label="Next day">›</button>'+(view.staff?'<button class="btn" onclick="pickStaff(null)">Show all staff</button>':'')+'<button class="btn p" onclick="book()">Book appointment</button></div>';
+var vis=STAFF.filter(function(s){return (!view.staff||view.staff==s.id)&&(s.on||day.some(function(a){return a.staff==s.id}))});
+h+='<div class="row" style="margin-bottom:10px;gap:8px">'+STAFF.filter(function(s){return s.on}).map(function(s){var n=day.filter(function(a){return a.staff==s.id}).length;return '<button class="btn pill'+(view.staff==s.id?' on':'')+'" style="--sc:var(--st-'+s.id+')" aria-pressed="'+(view.staff==s.id)+'" onclick="pickStaff(\''+s.id+'\')"><i class="dot"></i>'+s.name+'<small>'+n+(n==1?' appt':' appts')+'</small></button>'}).join("")+'</div>';
+h+='<div class="cal" style="grid-template-columns:52px repeat('+vis.length+',minmax(170px,1fr))"><div class="chd"></div>'+vis.map(function(s){return '<button class="chd stf" style="--sc:var(--st-'+s.id+')" onclick="pickStaff(\''+s.id+'\')" aria-label="'+(view.staff?'Show all staff':'Show only '+s.name)+'"><i class="dot"></i>'+s.name+'<small>'+s.role+'</small></button>'}).join("");
+h+='<div class="tcol">';for(var t=START;t<END;t+=60)h+='<span style="top:'+((t-START)*PX)+'px">'+hm(t).replace(":00","")+'</span>';h+='</div>';
+vis.forEach(function(s){h+='<div class="col">';
+layout(day.filter(function(a){return a.staff==s.id})).forEach(function(x){var a=x.a,p=P(a.pet);
+h+='<button class="ap s-'+a.status.replace(" ","-")+(flagged(p,a.date)?" flag":"")+'" style="--sc:var(--st-'+s.id+');top:'+((a.start-START)*PX)+'px;height:'+(a.dur*PX-3)+'px;left:calc(4px + (100% - 8px) * '+(x.l/x.n)+');width:calc((100% - 8px) / '+x.n+' - 3px)" onclick="detail(\''+a.id+'\')"><b>'+p.name+' · '+SIZE[sizeOf(p.w)]+'</b>'+a.svc+'<br>'+hm(a.start)+(a.rec?' · every '+a.rec+' wks':'')+' · '+a.status+'<br>'+(p.t[0]?'<span class="chip '+(flagged(p,a.date)?"w":"")+'">'+p.t[0]+'</span>':'')+'</button>'});
+h+='</div>'});
+h+='</div>';
+if(!day.length)h+='<p class="empty">No appointments this day. Book one to get started.</p>';
+return h}
+function go(n){view.day=addDays(view.day,n);render()}
+
+function petsV(){
+var p=P(view.pet);
+var h='<div class="top"><h1>Pets</h1><button class="btn p" onclick="addPet()">Add pet</button></div><div class="split"><div><input id="ps" type="search" placeholder="Search by owner name or phone" aria-label="Search pets by owner name or phone" value="'+clean(view.q)+'" oninput="srch(this.value)" style="margin-bottom:10px"><div class="plist" id="pl">'+plist()+'</div></div>';
+if(!p)return h+'<div class="card"><p class="empty">No pets yet. Use Add pet to create the first one.</p></div></div>';var ups=appts.filter(function(a){return a.pet==p.id&&a.date>=off(0)}).sort(function(a,b){return a.date<b.date?-1:1});
+h+='<div class="card"><div class="row" style="align-items:center"><h2 style="font-size:24px">'+p.name+'</h2><div style="text-align:right"><button class="btn p" onclick="book(\''+p.id+'\')">Book</button></div></div>';
+h+='<p>'+p.breed+' · '+p.w+' lbs ('+SIZE[sizeOf(p.w)]+') · '+p.coat+' coat · '+age(p)+' · '+sexTxt(p)+'<br>Owner: '+p.owner+' · '+p.phone+(p.phone2?' · '+p.phone2:'')+(p.ecName?'<br>Emergency contact: '+p.ecName+(p.ecRel?' ('+p.ecRel+')':'')+(p.ecPhone?' · '+p.ecPhone:''):'<br><span class="chip a">No emergency contact</span>')+'</p>'+B('editCt',p.id,'Edit contacts')+'<div>'+(tchips(p)||'<span class="chip o">No behavior flags</span>')+'</div>';
+h+=''+care(p)+'<h3 style="margin-top:16px">Grooming notes</h3><p>'+p.notes+'</p>'+(p.last?'<p><b>Last visit ('+hm2(p.last)+'):</b> '+p.lastNote+'</p>':'<p><b>Last visit:</b> None yet. This is a new pet.</p>')+'<p>Usually runs '+p.over+' min over the standard time. '+(p.every?'Rebook every '+p.every+' weeks.':'One-time visit, no rebook reminders.')+'</p>';
+h+='<h3>Vaccines</h3>'+(p.vax.length?'':'<div class="note w">No vaccine record on file.</div>')+'<table><tr><th>Vaccine</th><th>Expires</th><th>Status</th></tr>'+p.vax.map(function(v){var st=v[1]<off(0)?'<span class="chip w">Expired</span>':v[1]<=off(30)?'<span class="chip a">Expires soon</span>':'<span class="chip o">Current</span>';return '<tr><td>'+v[0]+'</td><td>'+hm2(v[1])+', '+v[1].slice(0,4)+'</td><td>'+st+'</td></tr>'}).join("")+'</table>';
+h+='<h3 style="margin-top:16px">Upcoming</h3>'+(ups.length?ups.map(function(a){return '<p style="margin:4px 0">'+hm2(a.date)+' at '+hm(a.start)+' · '+a.svc+'</p>'}).join(""):'<p class="empty" style="padding:0">Nothing booked. Rebook nudge is waiting in Messages.</p>')+'</div></div>';
+return h}
+
+function clean(s){return String(s).replace(/[<>&"]/g,"").trim()}
+var SENS=["Face","Ears","Eyes","Paws","Legs","Tail","Underside","Back and hips"],AREAS=SENS.concat(["Neck","Skin all over"]),ITYPES=["Irritation","Rash","Sensitivity","Hot spot","Lump or bump","Other"];
+function opts(a){return a.map(function(k){return '<option>'+k+'</option>'}).join("")}
+function alRow(){return '<div class="row" style="margin-bottom:6px"><input placeholder="Cause, e.g. chicken treats" aria-label="Allergy cause"><input placeholder="Effect, e.g. itchy skin" aria-label="Allergy effect"></div>'}
+function issRow(){return '<div class="row" style="margin-bottom:6px"><select aria-label="Area of concern"><option value="">Area of concern</option>'+opts(AREAS)+'</select><select aria-label="Issue type">'+opts(ITYPES)+'</select><input placeholder="Details (optional)" aria-label="Issue details"></div>'}
+function addRowA(){$("#np_al").insertAdjacentHTML("beforeend",alRow())}
+function addRowI(){$("#np_is").insertAdjacentHTML("beforeend",issRow())}
+function readAl(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){var i=r.querySelectorAll("input");return i[0].value.trim()||i[1].value.trim()}).map(function(r){var i=r.querySelectorAll("input");return{cause:clean(i[0].value)||"Unknown cause",effect:clean(i[1].value)||"Not specified"}})}
+function readIs(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){return r.querySelector("select").value}).map(function(r){var s=r.querySelectorAll("select");return{area:s[0].value,type:s[1].value,note:clean(r.querySelector("input").value),date:off(0),done:false}})}
+var QS=["Any new skin problems, scratching, or sore spots since the last visit?","Any new allergies or reactions to food, treats, or products?","Any medication, illness, injury, or surgery in the last 30 days?","Any flea or tick treatment or concerns?"];
+var OBS=[["Fleas or ticks seen","Skin all over","Other","Fleas or ticks seen at check-in"],["Skin redness or rash","Skin all over","Rash","Redness or rash seen at check-in"],["Lumps or bumps","Skin all over","Lump or bump","Lump found at check-in"],["Ear odor or discharge","Ears","Irritation","Ear odor or discharge at check-in"],["Eye discharge","Eyes","Irritation","Eye discharge at check-in"],["Limping or stiffness","Legs","Sensitivity","Limping or stiffness at check-in"],["Seems unwell or very stressed","","",""]];
+function alertsFor(p,date){var l=[];
+vaxIssues(p,date).forEach(function(v){l.push(["Vaccine",v+". Confirm a current record or a signed waiver."])});
+p.allergies.forEach(function(a){l.push(["Allergy",a.cause+": "+a.effect])});
+p.medical.forEach(function(m){if(!m.done)l.push(["Medical",m.cond+(m.note?" ("+m.note+")":"")])});
+p.issues.forEach(function(x){if(!x.done)l.push(["Issue",x.area+", "+x.type.toLowerCase()+(x.note?" ("+x.note+")":"")+", noted "+hm2(x.date)])});
+p.t.forEach(function(t){l.push(["Behavior",t])});
+if(p.sens.length)l.push(["Sensitive",p.sens.join(", ")+". Go gently."]);
+if(p.nails&&p.nails!="Easy")l.push(["Nails",p.nails])
+if(p.dogs&&p.dogs!="Comfortable")l.push(["Other dogs",p.dogs+". Use a separate crate or area."]);
+return l}
+function checkIn(id){var a=appts.find(function(x){return x.id==id}),p=P(a.pet),al=alertsFor(p,a.date);
+var h='<h2>Check in '+p.name+'</h2><p style="color:var(--mute)">'+p.breed+' · '+p.w+' lbs · '+a.svc+' · owner '+p.owner+'</p>';
+h+='<h3>1. Review alerts</h3>'+(al.length?'<p style="color:var(--mute);margin:2px 0">Tick each one once you have read it.</p>'+al.map(function(x){return '<label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:6px 0"><input type="checkbox" class="ci_al" style="width:22px;min-height:22px;margin-top:2px"><span><span class="chip '+(x[0]=="Vaccine"||x[0]=="Allergy"||x[0]=="Issue"||x[0]=="Medical"?"w":"a")+'">'+x[0]+'</span> '+x[1]+'</span></label>'}).join(""):'<div class="note o">No alerts on file for '+p.name+'.</div>')+(p.lastNote?'<p><b>Last time:</b> '+p.lastNote+'</p>':'');
+h+='<h3 style="margin-top:16px">2. Ask the owner</h3>'+QS.map(function(q,i){return '<label for="ci_q'+i+'">'+q+'</label><div class="row"><select id="ci_q'+i+'" style="max-width:130px"><option value="">Choose</option><option>No</option><option>Yes</option></select><input id="ci_d'+i+'" placeholder="If yes, details" aria-label="Details"></div>'}).join("");
+h+='<label for="ci_sh">If the coat is badly matted, may we shave it short?</label><select id="ci_sh"><option value="">Choose</option><option>Yes</option><option>No, call me first</option></select>';
+h+='<h3 style="margin-top:16px">3. Look the pet over</h3><div>'+OBS.map(function(o,i){return '<label style="display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;font-weight:600"><input type="checkbox" class="ci_ob" value="'+i+'" style="width:auto;min-height:0">'+o[0]+'</label>'}).join("")+'</div><label for="ci_mt">Matting</label><select id="ci_mt"><option>None</option><option>Mild</option><option>Moderate</option><option>Severe</option></select><label for="ci_nt">Notes for the groomer</label><textarea id="ci_nt" rows="2"></textarea>';
+h+='<h3 style="margin-top:16px">4. Pickup</h3><label for="ci_pk">Who will pick up?</label><input id="ci_pk" value="'+p.owner+'"><label for="ci_ph">Best number today</label><input id="ci_ph" type="tel" value="'+p.phone+'"><div class="row"><div><label for="ci_en">Emergency contact</label><input id="ci_en" value="'+p.ecName+'"></div><div><label for="ci_ep">Emergency phone</label><input id="ci_ep" type="tel" value="'+p.ecPhone+'"></div></div><div id="ci_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="doCheckIn(\''+id+'\')">Complete check-in</button>';
+openSheet(h)}
+function doCheckIn(id){var a=appts.find(function(x){return x.id==id}),p=P(a.pet),err=[];
+var un=[].slice.call(document.querySelectorAll(".ci_al")).filter(function(c){return !c.checked}).length;
+if(un)err.push(un+" alert"+(un>1?"s":"")+" not yet reviewed");
+var ans=QS.map(function(q,i){return{q:q,a:$("#ci_q"+i).value,d:clean($("#ci_d"+i).value)}});
+if(ans.some(function(x){return !x.a})||!$("#ci_sh").value)err.push("answer every owner question");
+if(!clean($("#ci_pk").value))err.push("name the pickup person");if(!clean($("#ci_en").value)||!clean($("#ci_ep").value))err.push("add an emergency contact");
+if(err.length){$("#ci_err").innerHTML='<div class="note w">Before you finish: '+err.join("; ")+'.</div>';return}
+var obs=[].slice.call(document.querySelectorAll(".ci_ob:checked")).map(function(c){return OBS[+c.value]});
+obs.forEach(function(o){if(o[1])p.issues.push({area:o[1],type:o[2],note:o[3],date:off(0),done:false})});
+if(ans[0].a=="Yes")p.issues.push({area:"Skin all over",type:"Sensitivity",note:ans[0].d||"Reported by owner at check-in",date:off(0),done:false});
+if(ans[2].a=="Yes")p.medical.push({cond:ans[2].d||"Reported at check-in",note:"Reported by owner at check-in, confirm details",date:off(0),done:false});
+if(ans[1].a=="Yes")p.allergies.push({cause:ans[1].d||"Unspecified",effect:"Reported at check-in, confirm details"});
+pets.forEach(function(q){if(q.phone==p.phone){q.ecName=clean($("#ci_en").value);q.ecPhone=fmtPh($("#ci_ep").value)}});
+a.ci={at:new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),ans:ans,obs:obs.map(function(o){return o[0]}),mat:$("#ci_mt").value,sh:$("#ci_sh").value,note:clean($("#ci_nt").value),pk:clean($("#ci_pk").value),ph:clean($("#ci_ph").value)};
+a.status="Checked in";save();render();detail(id)}
+function ciBanner(a,p){var c=a.ci;
+if(!c)return (a.status=="Booked"||a.status=="Confirmed"||a.status=="Checked in")?'<button class="btn p" style="width:100%;margin:10px 0" onclick="checkIn(\''+a.id+'\')">Start check-in</button>':'';
+var h='<div class="note o">Checked in at '+c.at+'. Pickup: '+c.pk+' ('+c.ph+').</div>',f=[];
+c.ans.forEach(function(x){if(x.a=="Yes")f.push(x.q.replace(/^Any /,"").replace(/\?$/,"")+(x.d?": "+x.d:""))});
+c.obs.forEach(function(o){f.push(o)});
+if(c.mat!="None")f.push("Matting: "+c.mat.toLowerCase());
+if(f.length)h+='<div class="note w"><b>Flagged at check-in:</b> '+f.join("; ")+'</div>';
+if(c.mat=="Severe"&&c.sh!="Yes")h+='<div class="note w">Owner has not approved a shave-down. Call before cutting.</div>';
+if(c.note)h+='<p><b>Check-in note:</b> '+c.note+'</p>';
+return h}
+function sexTxt(p){return p.sex?p.sex+(p.fixed?(p.sex=="Female"?", spayed":", neutered"):", intact"):"Sex not recorded"}
+function fxLabel(){var v=$("#np_sx").value;$("#np_fxt").textContent=v=="Female"?"Spayed":v=="Male"?"Neutered":"Spayed or neutered"}
+function medRow(){return '<div class="row" style="margin-bottom:6px"><input placeholder="Condition, e.g. diabetes, arthritis" aria-label="Medical condition"><input placeholder="Medication or handling notes" aria-label="Medication or handling notes"></div>'}
+function addRowM(){$("#np_md").insertAdjacentHTML("beforeend",medRow())}
+function readMed(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){return r.querySelector("input").value.trim()}).map(function(r){var i=r.querySelectorAll("input");return{cond:clean(i[0].value),note:clean(i[1].value),date:off(0),done:false}})}
+function medList(p){var a=p.medical.map(function(m,i){return [m,i]}).filter(function(r){return !r[0].done});
+return a.length?a.map(function(r){var m=r[0];return '<div class="msg" style="grid-template-columns:1fr auto"><div><span class="chip w">Medical</span><b>'+m.cond+'</b> · noted '+hm2(m.date)+(m.note?'<p>'+m.note+'</p>':'')+'</div>'+B('endMed',p.id+'|'+r[1],'Remove')+'</div>'}).join(""):'<p class="empty" style="padding:0">None recorded.</p>'}
+function addMed(id){openSheet('<h2>Add medical condition for '+P(id).name+'</h2><p style="color:var(--mute)">Add the condition and any medication or handling notes.</p><div id="ex_md">'+medRow()+'</div><button class="btn p" style="width:100%;margin-top:10px" onclick="saveMed(\''+id+'\')">Save condition</button>')}
+function saveMed(id){var l=readMed("#ex_md");if(!l.length)return;P(id).medical=P(id).medical.concat(l);save();closeSheet();render()}
+function endMed(k){var a=k.split("|");P(a[0]).medical[+a[1]].done=true;save();render()}
+function fmtPh(s){var d=String(s).replace(/\D/g,"");return d.length==10?"("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6):clean(s)}
+function notesSec(p){var n=p.extra.slice().reverse();
+return '<h3 style="margin-top:16px">Additional notes</h3>'+(n.length?n.map(function(x){return '<div class="msg" style="grid-template-columns:1fr"><div><small style="color:var(--mute)">'+hm2(x.date)+'</small><p style="color:var(--ink);margin:2px 0 0">'+x.text+'</p></div></div>'}).join(""):'<p class="empty" style="padding:0">No extra notes.</p>')+B('addNote',p.id,'Add note')}
+function addNote(id){openSheet('<h2>Add note for '+P(id).name+'</h2><label for="ex_nt">Note</label><textarea id="ex_nt" rows="4" placeholder="Anything else the next groomer should know"></textarea><button class="btn p" style="width:100%;margin-top:10px" onclick="saveXNote(\''+id+'\')">Save note</button>')}
+function saveXNote(id){var t=clean($("#ex_nt").value);if(!t)return;P(id).extra.push({text:t,date:off(0)});save();closeSheet();render()}
+function editCt(id){var p=P(id);openSheet('<h2>Contacts for '+p.name+'</h2><p style="color:var(--mute)">Owner: '+p.owner+' · '+p.phone+'. Changes apply to all of this owner’s pets.</p><label for="ec_p2">Secondary phone</label><input id="ec_p2" type="tel" value="'+p.phone2+'"><label for="ec_n">Emergency contact name</label><input id="ec_n" value="'+p.ecName+'"><label for="ec_p">Emergency contact phone</label><input id="ec_p" type="tel" value="'+p.ecPhone+'"><label for="ec_r">Relationship</label><input id="ec_r" value="'+p.ecRel+'" placeholder="e.g. spouse, neighbor"><button class="btn p" style="width:100%;margin-top:10px" onclick="saveCt(\''+id+'\')">Save contacts</button>')}
+function saveCt(id){var p=P(id);pets.forEach(function(q){if(q.phone==p.phone){q.phone2=fmtPh($("#ec_p2").value);q.ecName=clean($("#ec_n").value);q.ecPhone=fmtPh($("#ec_p").value);q.ecRel=clean($("#ec_r").value)}});save();closeSheet();render()}
+function optsSel(a,v){return a.map(function(k){return '<option'+(k==v?' selected':'')+'>'+k+'</option>'}).join("")}
+var CONC=[["Matting","","Other","Brushing at home most days, especially behind the ears and under the legs, helps prevent mats."],["Skin irritation","","Irritation","Please watch it and let us know if it gets worse."],["Rash or redness","","Rash","Please watch it and call your vet if it spreads."],["Ear problem","Ears","Irritation","A vet check or ear cleaning may help."],["Fleas or ticks","Skin all over","Other","Please treat your pet and home for fleas and ticks."],["Lump or bump","","Lump or bump","Please have a vet take a look."],["Limping or sore","Legs","Sensitivity","Please watch for stiffness and talk to your vet if it continues."],["Teeth or breath","","Other","A dental check at the vet may help."],["Overgrown nails","Paws","Other","Regular nail trims every few weeks keep paws comfortable."],["Other","","Other",""]];
+var CO=null;
+function checkOut(id){var a=appts.find(function(x){return x.id==id}),p=P(a.pet);CO={id:id,list:[],edited:false};
+if(a.ci&&a.ci.mat&&a.ci.mat!="None")CO.list.push({c:0,area:"",sev:a.ci.mat,note:"Found at check-in",tell:true,prof:false,vet:false});
+var h='<h2>Check out '+p.name+'</h2><p style="color:var(--mute)">'+a.svc+'. Note anything the owner should know, then send the report.</p>';
+h+='<label for="co_did">What we did (blade, style)</label><textarea id="co_did" rows="2">'+clean(a.note||"")+'</textarea>';
+h+='<label for="co_beh">How was the visit?</label><select id="co_beh"><option>Great</option><option selected>Good</option><option>Challenging</option></select>';
+h+='<label>Anything noticed? Tap to add</label><div>'+CONC.map(function(c,i){return '<button class="btn sm" style="margin:3px 6px 3px 0" onclick="coAdd('+i+')">+ '+c[0]+'</button>'}).join("")+'</div><div id="co_list"></div>';
+h+='<label for="co_next">Recommend next visit in</label><select id="co_next"><option value="">No recommendation</option>'+[4,6,8].map(function(n){return '<option value="'+n+'"'+(n==p.every?' selected':'')+'>'+n+' weeks</option>'}).join("")+'</select>';
+h+='<label for="co_msg">Message to owner (you can edit it)</label><textarea id="co_msg" rows="8"></textarea><div class="row" style="margin-top:6px"><button class="btn sm" onclick="coMsg(1)">Rewrite from notes</button><button class="btn sm" id="co_cp" onclick="coCopy()">Copy message</button></div><button class="btn p" style="width:100%;margin-top:12px" onclick="coSave()">Save and queue report</button>';
+openSheet(h);coCards();coMsg(1)}
+function coAdd(i){CO.list.push({c:i,area:CONC[i][1],sev:"Mild",note:"",tell:true,prof:true,vet:i==5});coCards();coMsg()}
+function coDel(k){CO.list.splice(k,1);coCards();coMsg()}
+function coCards(){$("#co_list").innerHTML=CO.list.map(function(x,k){var c=CONC[x.c],d=' data-k="'+k+'" data-f=';
+return '<div class="card" style="padding:10px;margin:8px 0"><div class="row" style="align-items:center"><b>'+c[0]+'</b><button class="btn sm" style="flex:0" onclick="coDel('+k+')">Remove</button></div><div class="row" style="margin-top:6px"><select'+d+'"area" aria-label="Area"><option value="">Area</option>'+optsSel(AREAS,x.area)+'</select><select'+d+'"sev" aria-label="Severity">'+optsSel(["Mild","Moderate","Severe"],x.sev)+'</select></div><input'+d+'"note" value="'+clean(x.note)+'" placeholder="Quick note, e.g. behind both ears" aria-label="Note" style="margin-top:6px">'+["tell|Tell owner","prof|Add to profile","vet|Suggest vet"].map(function(s){var t=s.split("|");return '<label style="display:inline-flex;align-items:center;gap:6px;margin:8px 12px 0 0;font-weight:600"><input type="checkbox"'+d+'"'+t[0]+'"'+(x[t[0]]?' checked':'')+' style="width:auto;min-height:0">'+t[1]+'</label>'}).join("")+'</div>'}).join("")}
+function coText(){var a=appts.find(function(x){return x.id==CO.id}),p=P(a.pet),b=$("#co_beh").value,nx=$("#co_next").value;
+var L=["Hi "+p.owner.split(" ")[0]+"! "+p.name+" is all done and ready for pickup.",b=="Great"?p.name+" was a star today.":b=="Good"?p.name+" did well today.":p.name+" found today a bit challenging, so we took extra breaks."];
+var tell=CO.list.filter(function(x){return x.tell});
+if(tell.length){L.push("");L.push("Things we noticed:");tell.forEach(function(x){var c=CONC[x.c];L.push("- "+c[0]+(x.area?" ("+x.area.toLowerCase()+")":"")+", "+x.sev.toLowerCase()+(clean(x.note)?": "+clean(x.note):"")+"."+(c[3]?" "+c[3]:"")+(x.vet?" We suggest a vet visit.":""))})}
+if(nx){L.push("");L.push("We recommend booking again in "+nx+" weeks.")}
+return L.join("\n")}
+function coMsg(f){if(!CO||!$("#co_msg"))return;if(f)CO.edited=false;if(!CO.edited)$("#co_msg").value=coText()}
+function coInput(e){var t=e.target;if(!CO||!$("#co_msg"))return;var f=t.dataset&&t.dataset.f;if(f){CO.list[+t.dataset.k][f]=t.type=="checkbox"?t.checked:t.value;coMsg();return}if(t.id=="co_msg")CO.edited=true;else if(t.id=="co_beh"||t.id=="co_next")coMsg()}
+function coCopy(){var t=$("#co_msg"),fb=function(){t.select();try{document.execCommand("copy")}catch(e){}};try{navigator.clipboard.writeText(t.value).catch(fb)}catch(e){fb()}$("#co_cp").textContent="Copied"}
+function coSave(){var a=appts.find(function(x){return x.id==CO.id}),p=P(a.pet),did=clean($("#co_did").value),nx=$("#co_next").value,beh=$("#co_beh").value;
+CO.list.forEach(function(x){if(x.prof){var c=CONC[x.c];p.issues.push({area:x.area||"Skin all over",type:c[2],note:c[0]+" ("+x.sev.toLowerCase()+")"+(clean(x.note)?": "+clean(x.note):""),date:a.date,done:false})}});
+a.co={at:new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),beh:beh,next:nx,did:did,concerns:CO.list.map(function(x){return{label:CONC[x.c][0],area:x.area,sev:x.sev,note:clean(x.note),tell:x.tell,prof:x.prof,vet:x.vet}}),msg:clean($("#co_msg").value)};
+if(did){a.note=did;p.lastNote=did}p.last=a.date;if(nx)p.every=+nx;a.status="Ready";CO=null;save();render();detail(a.id)}
+function coBtn(a){if(a.co)return '<div class="note o">Checked out at '+a.co.at+'. The visit report is in Messages.</div>'+(a.co.concerns.length?'<div class="note w"><b>Noted during visit:</b> '+a.co.concerns.map(function(x){return x.label+(x.area?' ('+x.area.toLowerCase()+')':'')+', '+x.sev.toLowerCase()}).join('; ')+'</div>':'');
+return (a.status=="Checked in"||a.status=="In progress"||a.status=="Ready")?'<button class="btn p" style="width:100%;margin:10px 0" onclick="checkOut(\''+a.id+'\')">Check out and write visit report</button>':''}
+function visitHist(p){var v=appts.filter(function(a){return a.pet==p.id&&a.co}).sort(function(a,b){return a.date<b.date?1:-1});
+return '<h3 style="margin-top:16px">Visit history</h3>'+(v.length?v.map(function(a){var c=a.co;return '<div class="msg" style="grid-template-columns:1fr"><div><b>'+hm2(a.date)+'</b> · '+a.svc+' <span class="chip '+(c.beh=="Challenging"?"a":"o")+'">'+c.beh+'</span>'+c.concerns.map(function(x){return '<span class="chip '+(x.sev=="Severe"?"w":"a")+'">'+x.label+(x.area?': '+x.area.toLowerCase():'')+', '+x.sev.toLowerCase()+'</span>'}).join("")+(c.did?'<p>'+c.did+'</p>':'')+'</div></div>'}).join(""):'<p class="empty" style="padding:0">No visit reports yet.</p>')}
+var BOV=false;
+function pmatch(p,q){q=clean(q).toLowerCase();if(!q)return true;var d=q.replace(/\D/g,"");return p.owner.toLowerCase().indexOf(q)>-1||p.name.toLowerCase().indexOf(q)>-1||[p.phone,p.phone2].some(function(n){return d.length>=3&&n.replace(/\D/g,"").indexOf(d)>-1})}
+function petOpts(q,sel){return pets.filter(function(p){return pmatch(p,q)}).map(function(p){return '<option value="'+p.id+'"'+(p.id==sel?' selected':'')+'>'+p.name+' · '+p.owner+' · '+p.phone+'</option>'}).join("")}
+function bPet(){BOV=false;var p=P($("#bp").value);if(p)$("#br").value=String(p.every==5?4:p.every);chk()}
+function bFilter(){var s=$("#bp"),cur=s.value;s.innerHTML=petOpts($("#bq").value,cur);var n=s.options.length;$("#bm").textContent=n?(n==1?"1 match":n+" matches"):"No matches";if(n&&s.value!=cur)bPet();else chk()}
+function layout(list){var L=list.slice().sort(function(a,b){return a.start-b.start||b.dur-a.dur}),out=[],cl=[],ends=[],mx=0;
+function flush(){cl.forEach(function(x){x.n=ends.length;out.push(x)});cl=[];ends=[];mx=0}
+L.forEach(function(a){if(cl.length&&a.start>=mx)flush();var l=0;while(l<ends.length&&ends[l]>a.start)l++;ends[l]=a.start+a.dur;mx=Math.max(mx,a.start+a.dur);cl.push({a:a,l:l})});
+flush();return out}
+function pickStaff(id){view.staff=(id&&view.staff!=id)?id:null;render()}
+var PL=null,U=null,ORG=null,SESS=null,DEMO=[["Platform owner","owner@alunify.com","owner123"],["Org A admin (Aidan)","aidan@alunify.com","demo123"],["Org A staff (Maya)","maya@alunify.com","demo123"],["Org A staff (Jo)","jo@alunify.com","demo123"],["Org B admin (Sam)","sam@alunify.com","demo123"]];
+function plSeed(){var d=off(-30),u=function(id,o,n,e,r,g,s,sm){return{id:id,org:o,name:n,email:e,pw:"demo123",role:r,groomer:g,skills:s,small:sm,status:"active",created:d}};
+return{orgs:[{id:"o1",name:"Paws and Bubbles Grooming",code:"PAWS-7K2M",status:"active",sample:true,created:d},{id:"o2",name:"Muddy Paws Mobile",code:"MUDD-4Q9X",status:"active",sample:false,created:d}],
+users:[{id:"u0",org:null,name:"Platform Owner",email:"owner@alunify.com",pw:"owner123",role:"owner",status:"active",created:d},u("a1","o1","Aidan Sherman","aidan@alunify.com","admin",false,"",false),u("m","o1","Maya Lopez","maya@alunify.com","staff",true,"All breeds",false),u("j","o1","Jo Reyes","jo@alunify.com","staff",true,"Small and medium dogs",true),u("d","o1","Dre Walker","dre@alunify.com","staff",true,"All breeds, hand-stripping",false),u("s1","o2","Sam Ortiz","sam@alunify.com","admin",true,"All breeds",false)],log:[],v:3}}
+function plSave(){try{localStorage.setItem("pawsted-platform",JSON.stringify(PL))}catch(e){}}
+function plFix(){if((PL.v||1)>=3)return;if((PL.v||1)<2)plFix2();var E={u0:"owner@alunify.com",a1:"aidan@alunify.com",m:"maya@alunify.com",j:"jo@alunify.com",d:"dre@alunify.com",s1:"sam@alunify.com"};PL.users.forEach(function(x){if(E[x.id])x.email=E[x.id]});PL.v=3;plSave()}
+function plFix2(){var m=PL.users.find(function(x){return x.id=="m"});if(m&&m.role=="admin")m.role="staff";
+if(PL.orgs.some(function(o){return o.id=="o1"})&&!PL.users.some(function(x){return x.email=="aidan@pawsandbubbles.demo"}))PL.users.push({id:"a1",org:"o1",name:"Aidan Sherman",email:"aidan@pawsandbubbles.demo",pw:"demo123",role:"admin",groomer:false,skills:"",small:false,status:"active",created:off(0)});
+PL.v=2;plSave()}
+function plLoad(){try{var s=localStorage.getItem("pawsted-platform");if(s){PL=JSON.parse(s);plFix();return}}catch(e){}PL=plSeed();plSave()}
+function sGet(){try{return sessionStorage.getItem("pawsted-sess")}catch(e){return SESS}}
+function sSet(v){SESS=v;try{if(v)sessionStorage.setItem("pawsted-sess",v);else sessionStorage.removeItem("pawsted-sess")}catch(e){}}
+function orgOf(id){return PL.orgs.find(function(o){return o.id==id})}
+function addLog(m){PL.log.unshift({t:new Date().toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),m:m});PL.log=PL.log.slice(0,30)}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+function tmpPw(){return "paws-"+Math.floor(1000+Math.random()*9000)}
+function mkCode(n){var l=n.replace(/[^A-Za-z]/g,"").toUpperCase().slice(0,4);while(l.length<4)l+="X";var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r="";for(var i=0;i<4;i++)r+=c.charAt(Math.floor(Math.random()*c.length));return l+"-"+r}
+function show(w){["auth","app","own"].forEach(function(k){$("#"+k).style.display=k==w?(k=="app"?"grid":"block"):"none"})}
+function authMsg(m,ok){var e=$("#au_err");if(e)e.innerHTML='<div class="note '+(ok?'o':'w')+'">'+m+'</div>'}
+function showAuth(msg){closeSheet();show("auth");renderAuth("in");if(msg)authMsg(msg)}
+function renderAuth(mode){var h='<div class="authbox"><h1>Alunify</h1><p class="sub">Grooming scheduler</p><div class="row tabs"><button class="btn'+(mode=="in"?' p':'')+'" onclick="renderAuth(\'in\')">Sign in</button><button class="btn'+(mode=="join"?' p':'')+'" onclick="renderAuth(\'join\')">Join with a code</button></div>';
+if(mode=="in")h+='<label for="lg_e">Email</label><input id="lg_e" type="email" autocomplete="username"><label for="lg_p">Password</label><input id="lg_p" type="password" autocomplete="current-password"><div id="au_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="doLogin()">Sign in</button><div class="demo"><b>Demo accounts</b> (tap to fill in)<br>'+DEMO.map(function(d,i){return '<button class="btn sm" onclick="fillDemo('+i+')">'+d[0]+'</button>'}).join("")+'<p style="color:var(--mute);margin:8px 0 0">Employee member code for Org A: PAWS-7K2M</p></div>';
+else h+='<p style="color:var(--mute)">Ask your admin for the organization’s member code. They will approve your request before you can sign in.</p><label for="jn_c">Member code</label><input id="jn_c" placeholder="e.g. PAWS-7K2M" autocomplete="off"><label for="jn_n">Your name</label><input id="jn_n"><label for="jn_e">Email</label><input id="jn_e" type="email"><label for="jn_p">Choose a password</label><input id="jn_p" type="password" placeholder="At least 6 characters"><div id="au_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="doJoin()">Request access</button>';
+$("#auth").innerHTML=h+'</div>'}
+function fillDemo(i){$("#lg_e").value=DEMO[i][1];$("#lg_p").value=DEMO[i][2]}
+function doLogin(){var e=$("#lg_e").value.trim().toLowerCase(),p=$("#lg_p").value,u=PL.users.find(function(x){return x.email==e&&x.pw==p});
+if(!u)return authMsg("Email or password is incorrect.");
+if(u.status=="pending")return authMsg("Your request is waiting for an admin to approve it.");
+if(u.status=="inactive")return authMsg("This account has been deactivated. Ask your admin.");
+if(u.role!="owner"){var o=orgOf(u.org);if(o.status=="paused")return authMsg("This organization’s account is paused. Please contact Alunify support.");if(o.status=="terminated")return authMsg("This organization’s account has been closed.")}
+sSet(u.id);boot()}
+function doJoin(){var c=$("#jn_c").value.trim().toUpperCase(),n=clean($("#jn_n").value),e=clean($("#jn_e").value).toLowerCase(),p=$("#jn_p").value,o=PL.orgs.find(function(x){return x.code==c});
+if(!o)return authMsg("That member code wasn’t found. Check it with your admin.");
+if(o.status!="active")return authMsg("This organization isn’t accepting new members right now.");
+if(!n||!/.+@.+\..+/.test(e)||p.length<6)return authMsg("Enter your name, a valid email, and a password of at least 6 characters.");
+if(PL.users.some(function(x){return x.email==e}))return authMsg("That email already has an account. Try signing in.");
+PL.users.push({id:"u"+Date.now(),org:o.id,name:n,email:e,pw:p,role:"staff",groomer:false,skills:"",small:false,status:"pending",created:off(0)});plSave();
+authMsg("Request sent to "+o.name+". An admin needs to approve it before you can sign in.",1)}
+function logout(){sSet(null);U=null;ORG=null;showAuth()}
+function gate(){var u=PL.users.find(function(x){return x.id==sGet()}),o=u&&orgOf(u.org);
+if(!u||u.status!="active"||u.role=="owner"||!o||o.status!="active"){var had=!!U;sSet(null);U=null;ORG=null;showAuth(had?"You were signed out because your account or organization is no longer active.":"");return false}
+U=u;return true}
+function buildStaff(){STAFF=PL.users.filter(function(u){return u.org==ORG&&u.groomer&&u.status!="pending"}).map(function(u){return{id:u.id,name:u.name.split(" ")[0],role:u.skills||"Groomer",small:u.small,on:u.status=="active"}});
+var st=$("#stc");if(!st){st=document.createElement("style");st.id="stc";document.head.appendChild(st)}
+st.textContent=":root{"+STAFF.map(function(s,i){return "--st-"+s.id+":var(--stc"+(i%6)+");"}).join("")+"}"}
+function boot(){U=PL.users.find(function(x){return x.id==sGet()});
+if(!U||U.status!="active"){U=null;showAuth();return}
+if(U.role=="owner"){ORG=null;show("own");ownerV();return}
+var o=orgOf(U.org);if(!o||o.status!="active"){sSet(null);U=null;showAuth();return}
+ORG=U.org;buildStaff();load();norm();view.tab="sched";view.day=off(0);view.staff=null;view.q="";view.pet=pets.length?pets[0].id:null;show("app");render()}
+function onStore(e){if(e.key=="pawsted-platform"){try{PL=JSON.parse(e.newValue)}catch(x){return}if(U){if(U.role=="owner")ownerV();else{buildStaff();render()}}}else if(ORG&&U&&e.key=="pawsted-org-"+ORG){load();norm();render()}}
+function who(){var o=orgOf(ORG);return '<div style="color:var(--mute);font-size:13px;margin-bottom:8px">'+o.name+' · '+U.name+' ('+(U.role=="admin"?"Admin":"Staff")+')</div>'}
+function teamV(){var o=orgOf(ORG),us=PL.users.filter(function(x){return x.org==ORG}),pend=us.filter(function(x){return x.status=="pending"}),act=us.filter(function(x){return x.status!="pending"});
+var h='<div class="top"><h1>Team</h1><button class="btn p" onclick="empForm()">Add employee</button></div>';
+h+='<div class="card" style="margin-bottom:14px"><h3>'+o.name+'</h3><p style="margin:8px 0">Member code <b style="font-size:20px;letter-spacing:2px">'+o.code+'</b> '+'<button class="btn sm" onclick="newCode()">New code</button></p><p style="color:var(--mute);margin:0">Share this code with employees. They choose “Join with a code” on the sign-in page, then you approve them here.</p></div>';
+if(pend.length)h+='<div class="card" style="margin-bottom:14px"><h3>Waiting for approval</h3>'+pend.map(function(x){return '<div class="msg" style="grid-template-columns:1fr auto auto"><div><b>'+x.name+'</b><p>'+x.email+'</p></div>'+B('approve',x.id,'Approve')+B('decline',x.id,'Decline')+'</div>'}).join("")+'</div>';
+h+='<div class="card"><h3>Employees</h3><table><tr><th>Name</th><th>Access</th><th>Calendar</th><th>Status</th><th></th></tr>'+act.map(function(x){return '<tr><td><b>'+x.name+'</b><br><small style="color:var(--mute)">'+x.email+'</small></td><td>'+(x.role=="admin"?"Admin":"Staff")+'</td><td>'+(x.groomer?'<span class="dot" style="--sc:var(--st-'+x.id+')"></span>Yes':"No")+'</td><td>'+(x.status=="active"?'<span class="chip o">Active</span>':'<span class="chip w">Deactivated</span>')+'</td><td>'+B('empForm',x.id,'Edit')+'</td></tr>'}).join("")+'</table></div>';
+return h}
+function empForm(id){if(!U||U.role!="admin")return;var x=id?PL.users.find(function(u){return u.id==id}):{name:"",email:"",role:"staff",groomer:true,skills:"",small:false,status:"active"};
+var h='<h2>'+(id?'Edit employee':'Add employee')+'</h2><label for="em_n">Full name</label><input id="em_n" value="'+x.name+'"><label for="em_e">Email (used to sign in)</label><input id="em_e" type="email" value="'+x.email+'"'+(id?' disabled':'')+'><label for="em_p">'+(id?'New password (leave blank to keep)':'Temporary password')+'</label><input id="em_p" type="text" placeholder="At least 6 characters"'+(id?'':' value="'+tmpPw()+'"')+'><label for="em_r">Access</label><select id="em_r"><option value="staff"'+(x.role=="staff"?' selected':'')+'>Staff: calendar, pets, messages</option><option value="admin"'+(x.role=="admin"?' selected':'')+'>Admin: also manages the team</option></select>';
+h+='<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_g" style="width:22px;min-height:22px"'+(x.groomer?' checked':'')+'>Appears on the calendar as a groomer</label><label for="em_s">Skills shown under their name</label><input id="em_s" value="'+x.skills+'" placeholder="e.g. All breeds, hand-stripping"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_sm" style="width:22px;min-height:22px"'+(x.small?' checked':'')+'>Small and medium dogs only</label><div id="em_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveEmp(\''+(id||"")+'\')">Save</button>';
+if(id&&id!=U.id)h+='<button class="btn" style="width:100%;margin-top:8px" onclick="toggleEmp(\''+id+'\')">'+(x.status=="active"?'Deactivate (can no longer sign in)':'Reactivate')+'</button>';
+openSheet(h)}
+function saveEmp(id){if(!U||U.role!="admin")return;var n=clean($("#em_n").value),pw=$("#em_p").value,err="",x=id?PL.users.find(function(u){return u.id==id}):null,e=x?x.email:clean($("#em_e").value).toLowerCase();
+if(!n)err="Enter a name.";else if(!x&&!/.+@.+\..+/.test(e))err="Enter a valid email.";else if(!x&&PL.users.some(function(u){return u.email==e}))err="That email is already in use.";else if((!x||pw)&&pw.length<6)err="Password needs at least 6 characters.";
+if(err){$("#em_err").innerHTML='<div class="note w">'+err+'</div>';return}
+var role=id==U.id?"admin":$("#em_r").value;
+if(!x){x={id:"u"+Date.now(),org:ORG,email:e,pw:pw,status:"active",created:off(0)};PL.users.push(x)}
+x.name=n;x.role=role;x.groomer=$("#em_g").checked;x.skills=clean($("#em_s").value);x.small=$("#em_sm").checked;if(pw)x.pw=pw;
+plSave();buildStaff();closeSheet();render()}
+function toggleEmp(id){if(!U||U.role!="admin")return;var x=PL.users.find(function(u){return u.id==id});if(!x||id==U.id)return;x.status=x.status=="active"?"inactive":"active";plSave();buildStaff();closeSheet();render()}
+function approve(id){if(!U||U.role!="admin")return;var x=PL.users.find(function(u){return u.id==id});x.status="active";plSave();buildStaff();render();empForm(id)}
+function decline(id){if(!U||U.role!="admin")return;PL.users=PL.users.filter(function(u){return u.id!=id});plSave();render()}
+function newCode(){if(!U||U.role!="admin")return;var o=orgOf(ORG);o.code=mkCode(o.name);plSave();render()}
+function petCount(id){try{var s=localStorage.getItem("pawsted-org-"+id);return s?JSON.parse(s).pets.length:(orgOf(id).sample?7:0)}catch(e){return 0}}
+function ownerV(){var h='<div class="ownwrap"><div class="top"><h1>Platform console</h1><button class="btn p" onclick="orgForm()">Add organization</button><button class="btn" onclick="logout()">Sign out</button></div><p style="color:var(--mute)">Demo only: everything is stored in this browser, not on a server. Counts only; you don’t see client or pet details here.</p>';
+h+=PL.orgs.map(function(o){var us=PL.users.filter(function(x){return x.org==o.id}),n=us.filter(function(x){return x.status=="active"}).length,pd2=us.filter(function(x){return x.status=="pending"}).length;
+var bt=o.status=="active"?B('orgAct',o.id+'|pause','Pause')+B('orgAct',o.id+'|terminate','Terminate'):o.status=="paused"?B('orgAct',o.id+'|resume','Resume')+B('orgAct',o.id+'|terminate','Terminate'):B('orgAct',o.id+'|restore','Reactivate')+B('orgAct',o.id+'|delete','Delete data');
+return '<div class="card" style="margin-bottom:12px"><div class="row" style="align-items:center"><div style="flex:3"><h3>'+o.name+' <span class="chip '+(o.status=="active"?"o":o.status=="paused"?"a":"w")+'">'+cap(o.status)+'</span></h3><p style="margin:6px 0 0;color:var(--mute)">Member code '+o.code+' · '+n+' active employees'+(pd2?' · '+pd2+' waiting for approval':'')+' · '+petCount(o.id)+' pets · created '+hm2(o.created)+'</p></div><div style="flex:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'+bt+B('adminForm',o.id,'Add admin')+'</div></div></div>'}).join("");
+h+='<h3 style="margin-top:20px">Activity</h3>'+(PL.log.length?PL.log.slice(0,8).map(function(x){return '<p style="margin:3px 0;color:var(--mute);font-size:14px">'+x.t+' · '+x.m+'</p>'}).join(""):'<p class="empty" style="padding:0">Nothing yet.</p>');
+$("#own").innerHTML=h+'</div>'}
+function orgAct(k){var a=k.split("|"),o=orgOf(a[0]);
+if(a[1]=="terminate"||a[1]=="delete"){openSheet('<h2>'+(a[1]=="terminate"?"Terminate ":"Delete data for ")+o.name+'?</h2><p>'+(a[1]=="terminate"?"Everyone in this organization is locked out right away. Their data is kept until you delete it.":"This permanently removes their pets, appointments, and notes from this browser. It cannot be undone.")+'</p><button class="btn p" style="width:100%" onclick="doOrg(\''+k+'\')">Yes, '+a[1]+'</button>');return}
+doOrg(k)}
+function doOrg(k){var a=k.split("|"),o=orgOf(a[0]),m={pause:["paused","Paused"],resume:["active","Resumed"],terminate:["terminated","Terminated"],restore:["active","Reactivated"]};
+if(a[1]=="delete"){try{localStorage.removeItem("pawsted-org-"+o.id)}catch(e){}o.sample=false;addLog("Deleted data for "+o.name)}else{o.status=m[a[1]][0];addLog(m[a[1]][1]+" "+o.name)}
+plSave();closeSheet();ownerV()}
+function orgForm(){openSheet('<h2>Add organization</h2><label for="of_o">Business name</label><input id="of_o"><label for="of_n">Admin name</label><input id="of_n"><label for="of_e">Admin email</label><input id="of_e" type="email"><label for="of_p">Temporary password</label><input id="of_p" value="'+tmpPw()+'"><div id="of_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveOrg()">Create organization</button>')}
+function saveOrg(){var on=clean($("#of_o").value),n=clean($("#of_n").value),e=clean($("#of_e").value).toLowerCase(),p=$("#of_p").value;
+var err=!on||!n?"Enter the business and admin names.":!/.+@.+\..+/.test(e)?"Enter a valid admin email.":p.length<6?"Password needs at least 6 characters.":PL.users.some(function(x){return x.email==e})?"That email is already in use.":"";
+if(err){$("#of_err").innerHTML='<div class="note w">'+err+'</div>';return}
+var o={id:"o"+Date.now(),name:on,code:mkCode(on),status:"active",sample:false,created:off(0)};PL.orgs.push(o);
+PL.users.push({id:"u"+Date.now(),org:o.id,name:n,email:e,pw:p,role:"admin",groomer:true,skills:"All breeds",small:false,status:"active",created:off(0)});
+addLog("Created "+on);plSave();ownerV();
+openSheet('<h2>'+on+' is ready</h2><p>Send the admin these details:</p><div class="card"><p style="margin:2px 0">Sign in: <b>'+e+'</b></p><p style="margin:2px 0">Temporary password: <b>'+p+'</b></p><p style="margin:2px 0">Member code for employees: <b>'+o.code+'</b></p></div>')}
+function adminForm(id){openSheet('<h2>Add admin to '+orgOf(id).name+'</h2><label for="af_n">Name</label><input id="af_n"><label for="af_e">Email</label><input id="af_e" type="email"><label for="af_p">Temporary password</label><input id="af_p" value="'+tmpPw()+'"><div id="af_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveAdmin(\''+id+'\')">Add admin</button>')}
+function saveAdmin(id){var n=clean($("#af_n").value),e=clean($("#af_e").value).toLowerCase(),p=$("#af_p").value;
+var err=!n?"Enter a name.":!/.+@.+\..+/.test(e)?"Enter a valid email.":p.length<6?"Password needs at least 6 characters.":PL.users.some(function(x){return x.email==e})?"That email is already in use.":"";
+if(err){$("#af_err").innerHTML='<div class="note w">'+err+'</div>';return}
+PL.users.push({id:"u"+Date.now(),org:id,name:n,email:e,pw:p,role:"admin",groomer:false,skills:"",small:false,status:"active",created:off(0)});
+addLog("Added admin "+n+" to "+orgOf(id).name);plSave();closeSheet();ownerV()}
+function B(fn,id,label){return '<button class="btn sm" style="margin-top:6px" onclick="'+fn+'(\''+id+'\')">'+label+'</button>'}
+function ccls(v){return /strong|will not|reactive/i.test(v)?"w":/mild|nervous/i.test(v)?"a":"o"}
+function hchips(p){var h=p.sens.map(function(s){return '<span class="chip a">Sensitive: '+s+'</span>'}).join("");if(p.nails)h+='<span class="chip '+ccls(p.nails)+'">Nails: '+p.nails+'</span>';if(p.dogs)h+='<span class="chip '+ccls(p.dogs)+'">Other dogs: '+p.dogs+'</span>';return h}
+function care(p){
+var h='<h3 style="margin-top:16px">Handling</h3><div>'+(hchips(p)||'<span class="chip">Not assessed yet</span>')+'</div>';
+h+='<h3 style="margin-top:16px">Allergies</h3>'+(p.allergies.length?'<table><tr><th>Cause</th><th>Effect</th></tr>'+p.allergies.map(function(a){return '<tr><td>'+a.cause+'</td><td>'+a.effect+'</td></tr>'}).join("")+'</table>':'<p class="empty" style="padding:0">None recorded.</p>')+B('addAl',p.id,'Add allergy');
+var act=[],done=0;p.issues.forEach(function(x,i){if(x.done)done++;else act.push([x,i])});
+h+='<h3 style="margin-top:16px">Current issues</h3><p style="margin:6px 0 2px"><b>Medical conditions</b></p>'+medList(p)+B('addMed',p.id,'Add medical condition')+'<p style="margin:12px 0 2px"><b>Skin and body concerns</b></p>'+(act.length?act.map(function(r){var x=r[0];return '<div class="msg" style="grid-template-columns:1fr auto"><div><span class="chip w">'+x.type+'</span><b>'+x.area+'</b> · noted '+hm2(x.date)+(x.note?'<p>'+x.note+'</p>':'')+'</div>'+B('resolveIs',p.id+'|'+r[1],'Mark resolved')+'</div>'}).join(""):'<p class="empty" style="padding:0">No current issues.</p>')+B('addIs',p.id,'Add issue')+(done?'<p style="color:var(--mute);font-size:13px">'+done+' resolved issue'+(done>1?'s':'')+' in history.</p>':'');h+=notesSec(p);h+=visitHist(p);
+return h}
+function careNote(p){var h="";var md=p.medical.filter(function(m){return !m.done}).map(function(m){return m.cond+(m.note?' ('+m.note+')':'')}).join('; ');if(md)h+='<div class="note w">Medical: '+md+'</div>';
+var al=p.allergies.map(function(a){return a.cause+': '+a.effect}).join('; ');if(al)h+='<div class="note w">Allergies: '+al+'</div>';
+var ac=p.issues.filter(function(x){return !x.done}).map(function(x){return x.area+' ('+x.type.toLowerCase()+(x.note?', '+x.note:'')+')'}).join('; ');if(ac)h+='<div class="note w">Current issues: '+ac+'. Be gentle and note any changes.</div>';
+var hc=hchips(p);if(hc)h+='<div>'+hc+'</div>';
+var xn=p.extra.slice(-2).map(function(x){return x.text}).join(' / ');if(xn)h+='<div class="note" style="background:var(--chip)">Notes: '+xn+'</div>';
+if(p.ecName)h+='<p style="margin:6px 0"><b>Emergency contact:</b> '+p.ecName+(p.ecRel?' ('+p.ecRel+')':'')+(p.ecPhone?', '+p.ecPhone:'')+(p.phone2?'<br><b>Second phone:</b> '+p.phone2:'')+'</p>';else h+='<p style="margin:6px 0"><span class="chip a">No emergency contact on file</span></p>';
+return h}
+function addAl(id){openSheet('<h2>Add allergy for '+P(id).name+'</h2><p style="color:var(--mute)">Write the cause and what happens when the pet is exposed.</p><div id="ex_al">'+alRow()+'</div><button class="btn p" style="width:100%;margin-top:10px" onclick="saveAl(\''+id+'\')">Save allergy</button>')}
+function saveAl(id){var l=readAl("#ex_al");if(!l.length)return;P(id).allergies=P(id).allergies.concat(l);save();closeSheet();render()}
+function addIs(id){openSheet('<h2>Add issue for '+P(id).name+'</h2><p style="color:var(--mute)">Pick the area of concern and the kind of issue.</p><div id="ex_is">'+issRow()+'</div><button class="btn p" style="width:100%;margin-top:10px" onclick="saveIs(\''+id+'\')">Save issue</button>')}
+function saveIs(id){var l=readIs("#ex_is");if(!l.length)return;P(id).issues=P(id).issues.concat(l);save();closeSheet();render()}
+function resolveIs(k){var a=k.split("|");P(a[0]).issues[+a[1]].done=true;save();render()}
+function norm(){var S={p1:{sens:["Ears","Face"],nails:"Mild resistance",dogs:"Comfortable",allergies:[{cause:"Chicken-based treats",effect:"Itchy skin and red paws"}],issues:[{area:"Ears",type:"Irritation",note:"Scratching the left ear, slight redness",date:off(-5),done:false}]},p3:{medical:[{cond:"Arthritis (hips)",note:"Use the ramp, offer short breaks, no long stands on the table",date:off(-60),done:false}],sens:["Back and hips"],nails:"Easy",dogs:"Comfortable",issues:[{area:"Underside",type:"Hot spot",note:"Small spot near the belly, use gentle shampoo",date:off(-9),done:false}]},p4:{sens:["Face","Paws"],nails:"Strong resistance",dogs:"Nervous"},p6:{medical:[{cond:"Diabetes",note:"Insulin twice a day. Ask when he last ate",date:off(-120),done:false}],nails:"Easy",dogs:"Reactive, keep separated",allergies:[{cause:"Oatmeal shampoo",effect:"Dry, flaky skin"}]}};
+var EC={p1:["(559) 555-0143","Arun Nair","(559) 555-0150","Spouse"],p5:["(559) 555-0143","Arun Nair","(559) 555-0150","Spouse"],p3:["","Marisol Ortega","(559) 555-0171","Spouse"],p4:["","Linh Tran","(559) 555-0191","Sister"]},XN={p4:[{text:"Owner asks for a call before any muzzle is used.",date:off(-30)}],p2:[{text:"Owner likes a photo sent after each groom.",date:off(-41)}]};
+var SX={p1:["Male",1],p2:["Female",1],p3:["Male",1],p4:["Male",0],p5:["Female",0],p6:["Male",1],p7:["Female",1]};
+pets.forEach(function(p){var s=S[p.id]||{},x=SX[p.id]||["",0];if(p.sex===undefined){p.sex=x[0];p.fixed=!!x[1]}var e=EC[p.id]||["","","",""];if(p.phone2===undefined){p.phone2=e[0];p.ecName=e[1];p.ecPhone=e[2];p.ecRel=e[3]}p.extra=p.extra||(XN[p.id]||[]);if(p.id=="p1"&&!appts.some(function(a){return a.id=="h1"})){appts.push({id:"h1",pet:"p1",staff:"m",date:off(-40),start:630,dur:165,svc:"Full groom",status:"Completed",rec:0,note:"#5 blade body, scissor face.",co:{at:"1:40 pm",beh:"Good",next:"6",did:"#5 blade body, scissor face.",concerns:[{label:"Matting",area:"Ears",sev:"Mild",note:"behind both ears",tell:true,prof:false,vet:false}],msg:"Hi Priya! Biscuit is all done and ready for pickup.\nBiscuit did well today.\n\nThings we noticed:\n- Matting (ears), mild: behind both ears. Brushing at home most days, especially behind the ears and under the legs, helps prevent mats.\n\nWe recommend booking again in 6 weeks."}});sent.h1co=1}["sens","allergies","issues","medical"].forEach(function(k){p[k]=p[k]||s[k]||[]});["nails","dogs"].forEach(function(k){if(p[k]===undefined)p[k]=s[k]||""})})}
+function plist(){var q=clean(view.q).toLowerCase(),d=q.replace(/\D/g,"");
+var l=pets.filter(function(p){if(!q)return true;return p.owner.toLowerCase().indexOf(q)>-1||p.name.toLowerCase().indexOf(q)>-1||([p.phone,p.phone2].some(function(n){return d.length>=3&&n.replace(/\D/g,"").indexOf(d)>-1}))});
+if(!l.length)return '<p class="empty">No pets match that search. Try part of the owner’s name or the last 4 digits of the phone, or add a new pet.</p>';
+return l.map(function(x){return '<button class="'+(x.id==view.pet?"on":"")+'" onclick="view.pet=\''+x.id+'\';render()"><b>'+x.name+'</b> '+(vaxIssues(x,off(14)).length?'<span class="chip w">Vaccine</span>':'')+'<br><small>'+x.breed+' · '+x.owner+'<br>'+x.phone+'</small></button>'}).join("")}
+function srch(v){view.q=v;$("#pl").innerHTML=plist()}
+var FLAGS=["Anxious","Bites if rushed","Muzzle","Reactive to other dogs","Dislikes dryers","Needs two people","Nervous with clippers","Heavy shedder"];
+function addPet(){
+var h='<h2>Add pet</h2><label for="np_o">Owner name</label><input id="np_o" autocomplete="off"><label for="np_ph">Owner phone</label><input id="np_ph" type="tel" placeholder="(559) 555-0100" oninput="fillOwner()"><div id="np_n"></div>'
++'<label for="np_p2">Secondary phone (optional)</label><input id="np_p2" type="tel"><div class="row"><div><label for="np_en">Emergency contact name</label><input id="np_en"></div><div><label for="np_ep">Emergency phone</label><input id="np_ep" type="tel"></div></div><label for="np_er">Relationship to owner</label><input id="np_er" placeholder="e.g. spouse, neighbor">'
++'<label for="np_n1">Pet name</label><input id="np_n1" autocomplete="off"><label for="np_b">Breed</label><input id="np_b" autocomplete="off">'
++'<div class="row"><div><label for="np_sx">Sex</label><select id="np_sx" onchange="fxLabel()"><option value="">Choose</option><option>Female</option><option>Male</option></select></div><div><label>Fixed</label><label style="display:flex;align-items:center;gap:8px;font-weight:600;min-height:44px;margin:0"><input type="checkbox" id="np_fx" style="width:22px;min-height:22px"><span id="np_fxt">Spayed or neutered</span></label></div></div>'
++'<div class="row"><div><label for="np_w">Weight (lbs)</label><input id="np_w" type="number" min="1" inputmode="decimal"></div><div><label for="np_y">Birth year</label><input id="np_y" type="number" min="1995" max="'+new Date().getFullYear()+'" inputmode="numeric"></div></div>'
++'<label for="np_c">Coat</label><select id="np_c">'+Object.keys(COAT).map(function(k){return '<option>'+k+'</option>'}).join("")+'</select>'
++'<label>Temperament and behavior</label><div>'+FLAGS.map(function(f){return '<label style="display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;font-weight:600"><input type="checkbox" class="np_f" value="'+f+'" style="width:auto;min-height:0">'+f+'</label>'}).join("")+'</div>'
++'<label for="np_t">Other flag (optional)</label><input id="np_t">'
++'<label>Sensitive areas (go gently)</label><div>'+SENS.map(function(f){return '<label style="display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;font-weight:600"><input type="checkbox" class="np_s" value="'+f+'" style="width:auto;min-height:0">'+f+'</label>'}).join("")+'</div>'
++'<div class="row"><div><label for="np_nl">Nail trims</label><select id="np_nl"><option value="">Not assessed</option><option>Easy</option><option>Mild resistance</option><option>Strong resistance</option><option>Will not allow</option></select></div><div><label for="np_dg">Around other dogs</label><select id="np_dg"><option value="">Not assessed</option><option>Comfortable</option><option>Nervous</option><option>Reactive, keep separated</option></select></div></div>'
++'<label>Allergies (cause and effect)</label><div id="np_al">'+alRow()+'</div><button class="btn sm" onclick="addRowA()">Add another allergy</button>'
++'<label>Current issues: medical conditions and medications</label><div id="np_md">'+medRow()+'</div><button class="btn sm" onclick="addRowM()">Add another condition</button><label>Current issues: skin and body concerns (rash, irritation, sensitivity)</label><div id="np_is">'+issRow()+'</div><button class="btn sm" onclick="addRowI()">Add another issue</button>'
++'<label for="np_no">Grooming notes</label><textarea id="np_no" rows="2"></textarea>'
++'<label for="np_x">Additional notes (optional)</label><textarea id="np_x" rows="2" placeholder="Anything else worth knowing"></textarea>'
++'<label for="np_e">Rebook</label><select id="np_e"><option value="0">One time</option><option value="4">Every 4 weeks</option><option value="6" selected>Every 6 weeks</option><option value="8">Every 8 weeks</option></select>'
++'<div class="row"><div><label for="np_v1">Rabies expires</label><input id="np_v1" type="date"></div><div><label for="np_v2">Bordetella expires</label><input id="np_v2" type="date"></div></div><div id="np_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="savePet()">Save pet</button>';
+openSheet(h)}
+function fillOwner(){var d=$("#np_ph").value.replace(/\D/g,""),m=d.length>=10&&pets.find(function(p){return p.phone.replace(/\D/g,"")==d});
+$("#np_n").innerHTML=m?'<div class="note o">Existing client: '+m.owner+'. This pet will be added to their account.</div>':"";if(m){$("#np_o").value=m.owner;$("#np_p2").value=m.phone2||"";$("#np_en").value=m.ecName||"";$("#np_ep").value=m.ecPhone||"";$("#np_er").value=m.ecRel||""}}
+function savePet(){
+var g=function(i){return clean($("#"+i).value)},err=[];
+var o=g("np_o"),ph=g("np_ph"),n=g("np_n1"),b=g("np_b"),w=+$("#np_w").value,y=+$("#np_y").value,dg=ph.replace(/\D/g,"");
+if(!o)err.push("owner name");if(dg.length!=10)err.push("a 10-digit phone number");if(!n)err.push("pet name");if(!b)err.push("breed");if(!$("#np_sx").value)err.push("sex");if(!(w>0))err.push("weight");if(!(y>=1995&&y<=new Date().getFullYear()))err.push("birth year");
+if(err.length){$("#np_err").innerHTML='<div class="note w">Add '+err.join(", ")+' to save.</div>';return}
+var t=[].slice.call(document.querySelectorAll(".np_f:checked")).map(function(x){return x.value}),ot=g("np_t");if(ot)t.push(ot);
+var vax=[];if($("#np_v1").value)vax.push(["Rabies",$("#np_v1").value]);if($("#np_v2").value)vax.push(["Bordetella",$("#np_v2").value]);
+var p={id:"p"+Date.now(),name:n,breed:b,w:w,coat:$("#np_c").value,born:y,owner:o,phone:"("+dg.slice(0,3)+") "+dg.slice(3,6)+"-"+dg.slice(6),t:t,notes:g("np_no")||"No notes yet.",over:0,every:+$("#np_e").value,vax:vax,last:null,lastNote:"",phone2:fmtPh($("#np_p2").value),ecName:g("np_en"),ecPhone:fmtPh($("#np_ep").value),ecRel:g("np_er"),extra:g("np_x")?[{text:g("np_x"),date:off(0)}]:[],sex:$("#np_sx").value,fixed:$("#np_fx").checked,sens:[].slice.call(document.querySelectorAll(".np_s:checked")).map(function(x){return x.value}),nails:$("#np_nl").value,dogs:$("#np_dg").value,allergies:readAl("#np_al"),medical:readMed("#np_md"),issues:readIs("#np_is")};
+pets.push(p);view.pet=p.id;view.q="";view.tab="pets";save();closeSheet();render()}
+function queue(){
+var q=[],now=new Date(),today=off(0);
+appts.filter(function(a){return a.date>=today&&a.status!="Completed"&&a.status!="No-show"&&a.status!="Ready"}).forEach(function(a){
+var p=P(a.pet);
+[[48,"48-hour reminder","Hi "+p.owner.split(" ")[0]+"! "+p.name+" is booked "+hm2(a.date)+" at "+hm(a.start)+". Reply C to confirm or R to reschedule."],[2,"2-hour reminder",p.name+"’s appointment is today at "+hm(a.start)+". See you soon!"]].forEach(function(r){
+var at=new Date(pd(a.date));at.setHours(0,a.start-r[0]*60,0,0);
+var quiet=at.getHours()<8||at.getHours()>=20;if(quiet){at.setHours(8,0,0,0);if(at<new Date(pd(a.date).setHours(0,a.start-r[0]*60,0,0)))at.setDate(at.getDate()+0)}
+q.push({id:a.id+r[0],at:at,type:r[1],pet:p,txt:r[2],quiet:quiet})});
+var vi=vaxIssues(p,a.date);if(vi.length)q.push({id:a.id+"v",at:new Date(now.getTime()),type:"Vaccine warning",pet:p,txt:"Heads up: "+vi.join(", ")+" before "+p.name+"’s visit on "+hm2(a.date)+". Please send an updated record.",quiet:false,warn:true})});
+appts.filter(function(a){return a.co}).forEach(function(a){q.push({id:a.id+"co",at:new Date(),type:"Visit report",pet:P(a.pet),txt:a.co.msg,quiet:false})});
+pets.forEach(function(p){if(p.last&&p.every&&!futureAppt(p.id)){var due=addDays(p.last,p.every*7);if(due<=addDays(today,7))q.push({id:p.id+"r",at:new Date(now.getTime()),type:"Rebook nudge",pet:p,txt:"It’s been a while since "+p.name+"’s last groom. Grab a spot: alunify.example/book",quiet:false})}});
+return q.sort(function(a,b){return a.at-b.at})}
+function msgs(){
+var q=queue(),now=new Date();
+var h='<div class="top"><h1>Messages</h1></div><p style="color:var(--mute);margin-top:-6px">Automatic texts and emails. Messages never go out before 8 am or after 8 pm. This demo does not send real messages.</p><div class="card">';
+if(!q.length)h+='<p class="empty">Nothing queued.</p>';
+q.forEach(function(m){var s=sent[m.id];
+h+='<div class="msg"><span class="chip '+(m.warn?"w":m.type=="Rebook nudge"?"a":"")+'">'+m.type+'</span><div><b>'+m.pet.name+'</b> to '+m.pet.owner+'<p>'+m.txt+'</p><p>'+(s?'Sent (demo)':m.at<=now?'Due now':'Scheduled '+m.at.toLocaleDateString("en-US",{month:"short",day:"numeric"})+', '+hm(m.at.getHours()*60+m.at.getMinutes())+(m.quiet?' (moved out of quiet hours)':''))+'</p></div><button class="btn sm" '+(s?"disabled":"")+' onclick="sent[\''+m.id+'\']=1;save();render()">'+(s?"Sent":"Send now")+'</button></div>'});
+return h+'</div>'}
+
+function openSheet(h){var s=$("#sheet");s.innerHTML='<button class="btn sm" onclick="closeSheet()" style="float:right">Close</button>'+h;s.classList.add("open")}
+function closeSheet(){$("#sheet").classList.remove("open")}
+function detail(id){
+var a=appts.find(function(x){return x.id==id}),p=P(a.pet),s=STAFF.find(function(x){return x.id==a.staff});
+var vi=vaxIssues(p,a.date);
+var h='<h2>'+p.name+'</h2><p>'+p.breed+' · '+p.w+' lbs · '+p.coat+' coat · '+age(p)+' · '+sexTxt(p)+'<br>'+a.svc+' with '+s.name+', '+hm(a.start)+' to '+hm(a.start+a.dur)+'</p><div>'+tchips(p)+'</div>';
+if(vi.length)h+='<div class="note w">Vaccine issue: '+vi.join(", ")+'. Get a current record before grooming.</div>';
+h+=ciBanner(a,p);h+=coBtn(a);h+=careNote(p);h+='<p><b>Notes:</b> '+p.notes+'</p><p><b>Last time:</b> '+(p.lastNote||"First visit.")+'</p><label>Status</label><div class="row">'+STATUS.map(function(t){return '<button class="btn sm" style="'+(a.status==t?"background:var(--acc);color:var(--acc-ink)":"")+'" onclick="setS(\''+a.id+'\',\''+t+'\')">'+t+'</button>'}).join("")+'</div>';
+h+='<label for="vn">Visit note (blade, style, behavior, matting)</label><textarea id="vn" rows="3">'+a.note+'</textarea><div class="row" style="margin-top:10px"><button class="btn p" onclick="saveNote(\''+a.id+'\')">Save note</button><button class="btn" onclick="del(\''+a.id+'\')">Cancel appointment</button></div>';
+openSheet(h)}
+function setS(id,t){var a=appts.find(function(x){return x.id==id});if(t=="Checked in"&&!a.ci){checkIn(id);return}if(t=="Ready"&&!a.co){checkOut(id);return}a.status=t;save();render();detail(id)}
+function saveNote(id){var a=appts.find(function(x){return x.id==id});a.note=$("#vn").value;if(a.note){P(a.pet).lastNote=a.note;P(a.pet).last=a.date}save();closeSheet();render()}
+function del(id){appts=appts.filter(function(x){return x.id!=id});save();closeSheet();render()}
+
+function book(pid){
+var h='<h2>Book appointment</h2><label for="bq">Find client</label><input id="bq" type="search" placeholder="Search owner name, pet name, or phone" oninput="bFilter()" autocomplete="off"><div id="bm" style="color:var(--mute);font-size:13px;margin-top:4px"></div><label for="bp">Pet</label><select id="bp" size="4" onchange="bPet()">'+petOpts("",pid||view.pet)+'</select>';
+h+='<label for="bs">Appointment type</label><select id="bs" onchange="chk()">'+Object.keys(SVC).map(function(k){return '<option>'+k+'</option>'}).join("")+'</select>';
+h+='<label for="bg">Groomer</label><select id="bg" onchange="chk()">'+STAFF.filter(function(s){return s.on}).map(function(s){return '<option value="'+s.id+'">'+s.name+' ('+s.role+')</option>'}).join("")+'</select>';
+h+='<label for="bu">Time allotted (minutes)</label><div class="row"><input id="bu" type="number" min="15" step="5" inputmode="numeric" oninput="BOV=true;chk()"><button class="btn sm" style="flex:0;white-space:nowrap" onclick="BOV=false;chk()">Use suggestion</button></div>';
+h+='<div class="row"><div><label for="bd">Date</label><input id="bd" type="date" value="'+view.day+'" onchange="chk()"></div><div><label for="bt">Start</label><select id="bt" onchange="chk()">';
+for(var t=START;t<=960;t+=15)h+='<option value="'+t+'">'+hm(t)+'</option>';
+h+='</select></div></div><label for="br">Repeat</label><select id="br"><option value="0">One time</option><option value="4">Every 4 weeks</option><option value="6">Every 6 weeks</option><option value="8">Every 8 weeks</option></select><div id="bn"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="confirmBook()">Book it</button>';
+BOV=false;openSheet(h);var p=P(pid||view.pet);if(p)$("#br").value=String(p.every==5?4:p.every);chk()}
+function bookVals(){var p=P($("#bp").value),svc=$("#bs").value;return{p:p,svc:svc,staff:$("#bg").value,date:$("#bd").value,start:+$("#bt").value,dur:Math.max(15,+$("#bu").value||est(p,svc))}}
+function conflict(v){return appts.some(function(a){return a.staff==v.staff&&a.date==v.date&&a.status!="No-show"&&v.start<a.start+a.dur&&a.start<v.start+v.dur})}
+function chk(){if(!$("#bp").value){$("#bn").innerHTML='<div class="note w">No pet matches. Try another name or phone, or add the pet in the Pets tab.</div>';return}var p0=P($("#bp").value),sg=est(p0,$("#bs").value);if(!BOV||!$("#bu").value)$("#bu").value=sg;var v=bookVals(),n=[];
+n.push('<div class="note o">'+(v.dur!=sg?'Time set manually to '+v.dur+' min. ':'')+'Suggested time: '+sg+' min ('+SIZE[sizeOf(v.p.w)]+', '+v.p.coat+' coat'+(v.p.over?', plus '+v.p.over+' min from past visits':'')+'). Ends '+hm(v.start+v.dur)+'.</div>');
+var vi=vaxIssues(v.p,v.date);if(vi.length)n.push('<div class="note w">Vaccine issue by this date: '+vi.join(", ")+'.</div>');
+var sf=STAFF.find(function(s){return s.id==v.staff});if(sf&&sf.small&&sizeOf(v.p.w)=="L")n.push('<div class="note w">'+sf.name+' handles small and medium dogs only. Pick another groomer for '+v.p.name+'.</div>');
+if(conflict(v))n.push('<div class="note w">That groomer already has an appointment in this time.</div>');
+if(v.start+v.dur>END)n.push('<div class="note w">This runs past closing time (5 pm).</div>');
+$("#bn").innerHTML=n.join("")}
+function confirmBook(){if(!$("#bp").value)return;var v=bookVals(),r=+$("#br").value;
+if(!v.date)return;
+var n=r?4:1;for(var i=0;i<n;i++)appts.push({id:"a"+Date.now()+i,pet:v.p.id,staff:v.staff,date:addDays(v.date,i*r*7),start:v.start,dur:v.dur,svc:v.svc,status:"Booked",rec:r,note:""});
+v.p.every=r||v.p.every;view.day=v.date;view.tab="sched";save();closeSheet();render()}
+
+document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){if(b.dataset.t=="out"){logout();return}view.tab=b.dataset.t;closeSheet();render()}});
+$("#sheet").addEventListener("input",coInput);$("#sheet").addEventListener("change",coInput);plLoad();$("#auth").addEventListener("keydown",function(e){if(e.key=="Enter"&&$("#lg_p"))doLogin()});window.addEventListener("storage",onStore);boot();
+</script>
+</body>
+</html>
