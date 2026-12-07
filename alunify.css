@@ -68,3 +68,4 @@ select,input,textarea{width:100%;border:1px solid var(--line);background:var(--b
 .pill.on{background:color-mix(in srgb,var(--sc) 20%,var(--panel));border-color:var(--sc)}
 button.chd{border:0;border-top:4px solid var(--sc);border-bottom:1px solid var(--line);text-align:left;cursor:pointer;min-height:58px;font-family:inherit;color:inherit}
 @media (max-width:700px){.app{grid-template-columns:1fr;grid-template-rows:1fr auto}nav{flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--line);order:2;padding:6px}.logo{display:none}.split{grid-template-columns:1fr}main{padding:14px}}
+.pill.full{border-color:var(--bad,#b3261e)}

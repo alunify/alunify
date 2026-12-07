@@ -1,6 +1,6 @@
 # Alunify
 
-A grooming scheduler: calendar with color-coded groomers, pet profiles, check-in and checkout, visit reports, and multiple organizations with their own employees. Sign-in and shared data run through [Supabase](https://supabase.com).
+A scheduler for groomers, vet clinics, and rescue or surgery clinics: each organization gets the format that fits it, with pet or patient profiles, check-in and checkout, reports, vaccine record uploads, and multiple organizations with their own employees. Sign-in and shared data run through [Supabase](https://supabase.com).
 
 ## Files
 
@@ -43,3 +43,19 @@ Keep `index.html`, `alunify.css`, and `alunify.js` in the same folder.
 ## Run locally
 
 Open `index.html` in a browser. It talks to the same Supabase project as the live site.
+
+## Organization types
+
+The platform owner chooses a type when adding an organization. Everyone in that organization then sees the matching format. Same site, same login.
+
+- **Grooming:** calendar with color-coded groomers, grooming appointment types, matting and coat details, rebook reminders.
+- **Vet:** same calendar, with exam and procedure types, species, weight at each visit, microchip, a condition rating, and follow-up recommendations.
+- **Rescue or surgery:** a clinic-day roster with a daily capacity instead of a calendar. Spay and neuter procedures with add-ons, source (owned pet, community cat, rescue or foster), trap number, fasting and consent check-in, post-op report, and a fasting reminder.
+
+## Vaccine records
+
+Staff can attach a photo or PDF to each vaccine record. Grooming has a simple Rabies and Bordetella upload. Vet and rescue have a custom list where each record is named, dated, and has a file. Tapping the record name opens the file. Files are stored in a private Supabase Storage bucket (`vax-records`), one folder per organization. Deleting an organization's data in the console does not delete its files; remove the folder in Supabase under Storage.
+
+## Updating an existing project
+
+Run `supabase-update-types-and-vaccines.sql` once in the Supabase SQL Editor, then upload the files in this folder to GitHub. New projects only need `supabase-setup.sql`.
