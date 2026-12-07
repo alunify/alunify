@@ -22,6 +22,8 @@ create table if not exists public.referrals (
   status text not null default 'pending' check (status in ('pending','accepted','declined','cancelled')),
   work_status text not null default 'Requested',
   work_note text not null default '',
+  sched_date date,
+  sched_start integer,
   reply_note text not null default '',
   payload jsonb not null,
   created_by uuid,
@@ -57,14 +59,16 @@ begin
   return v_id;
 end $$;
 
-create or replace function public.referral_respond(p_id uuid, p_accept boolean, p_note text) returns void
+create or replace function public.referral_respond(p_id uuid, p_accept boolean, p_note text, p_date date default null, p_start integer default null) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := public.my_active_org();
 begin
   if me is null then raise exception 'not allowed'; end if;
   update public.referrals set status = case when p_accept then 'accepted' else 'declined' end,
     work_status = case when p_accept then 'Booked' else 'Declined' end,
-    reply_note = left(coalesce(p_note, ''), 500), updated_at = now()
+    reply_note = left(coalesce(p_note, ''), 500),
+    sched_date = case when p_accept then p_date else null end,
+    sched_start = case when p_accept then p_start else null end, updated_at = now()
   where id = p_id and to_org = me and status = 'pending';
   if not found then raise exception 'request not found or already answered'; end if;
 end $$;
@@ -156,7 +160,7 @@ end $$;
 
 revoke all on function public.my_partners() from public, anon;
 revoke all on function public.referral_send(uuid, jsonb) from public, anon;
-revoke all on function public.referral_respond(uuid, boolean, text) from public, anon;
+revoke all on function public.referral_respond(uuid, boolean, text, date, integer) from public, anon;
 revoke all on function public.referral_progress(uuid, text, text) from public, anon;
 revoke all on function public.referral_cancel(uuid) from public, anon;
 revoke all on function public.make_partner_code() from public, anon, authenticated;
@@ -166,7 +170,7 @@ revoke all on function public.partner_link(text) from public, anon;
 revoke all on function public.partner_unlink(uuid) from public, anon;
 grant execute on function public.my_partners() to authenticated;
 grant execute on function public.referral_send(uuid, jsonb) to authenticated;
-grant execute on function public.referral_respond(uuid, boolean, text) to authenticated;
+grant execute on function public.referral_respond(uuid, boolean, text, date, integer) to authenticated;
 grant execute on function public.referral_progress(uuid, text, text) to authenticated;
 grant execute on function public.referral_cancel(uuid) to authenticated;
 grant execute on function public.partner_code_get() to authenticated;
@@ -174,4 +178,4 @@ grant execute on function public.partner_code_new() to authenticated;
 grant execute on function public.partner_link(text) to authenticated;
 grant execute on function public.partner_unlink(uuid) to authenticated;
 grant select on public.referrals to authenticated;
-do $$ begin alter publication supabase_realtime add table public.referrals; exception when duplicate_object then null; end $$;
+-- Optional live updates are in a separate step: see supabase-partners-live-updates.sql
