@@ -38,7 +38,7 @@ intro:function(p){return "Hi "+first(p)+"! "+p.name+" is all done and ready for 
 extra:function(){return []},
 rem:[[48,"48-hour reminder",function(p,a){return "Hi "+first(p)+"! "+p.name+" is booked "+hm2(a.date)+" at "+hm(a.start)+". Reply C to confirm or R to reschedule."}],[2,"2-hour reminder",function(p,a){return p.name+"’s appointment is today at "+hm(a.start)+". See you soon!"}]],
 nudge:function(p){return "It’s been a while since "+p.name+"’s last groom. Grab a spot: alunify.example/book"}};
-TYPES.vet={label:"Vet",kind:"cal",animal:"patient",Animal:"Patient",Animals:"Patients",ownerL:"Owner",provider:"provider",sched:"Schedule",
+TYPES.vet={roles:["Clinician","Head clinician","Support","Assistant","Vet tech","Head vet tech"],label:"Vet",kind:"cal",animal:"patient",Animal:"Patient",Animals:"Patients",ownerL:"Owner",provider:"provider",sched:"Schedule",
 svc:{"Wellness exam":30,"Sick visit":30,"Vaccines":20,"Dental cleaning":90,"Recheck":20,"Surgery consult":30,"Lab work":20,"Other":30},
 est:function(p,svc){return Math.max(15,Math.round((CFG.svc[svc]+(p.over||0))/5)*5)},
 why:function(p,sg){return (p.species||"Dog")+", "+SIZE[sizeOf(p.w)].toLowerCase()+(p.over?", plus "+p.over+" min from past visits":"")},
@@ -60,7 +60,7 @@ extra:function(){return []},
 rem:[[48,"48-hour reminder",function(p,a){return "Hi "+first(p)+"! "+p.name+" has an appointment "+hm2(a.date)+" at "+hm(a.start)+". Reply C to confirm or R to reschedule."}],[2,"2-hour reminder",function(p,a){return p.name+"’s appointment is today at "+hm(a.start)+". See you soon!"}]],
 nudge:function(p){return p.name+" is due for a checkup. Book a visit: alunify.example/book"}};
 
-TYPES.rescue={label:"Rescue / Surgery",kind:"day",animal:"animal",Animal:"Animal",Animals:"Animals",ownerL:"Owner or caretaker",provider:"surgeon",sched:"Clinic days",
+TYPES.rescue={roles:["Volunteer","Staff","Lead staff"],label:"Rescue / Surgery",kind:"day",animal:"animal",Animal:"Animal",Animals:"Animals",ownerL:"Owner or caretaker",provider:"surgeon",sched:"Clinic days",
 svc:{"Spay":45,"Neuter":20,"Spay (pregnant or in heat)":60,"Neuter (undescended testicle)":45,"Vaccines only":10,"Other procedure":30},
 addons:["Rabies vaccine","Other vaccines","Microchip","Ear tip","Flea or parasite treatment","Nail trim","Pain medication to go home"],
 est:function(p,svc){return CFG.svc[svc]||30},
@@ -122,26 +122,28 @@ async function vxAttachSave(pid,i){var f=$("#vx_one").files[0];if(!f)return fail
 function vxDel(pid,i){var p=P(pid),v=p.vax[i];if(!confirm("Remove "+v[0]+"?"))return;if(v[2]&&v[2].path)sb.storage.from(VBUCKET).remove([v[2].path]);p.vax.splice(i,1);save();render()}
 
 /* ---------- Clinic-day roster (rescue / surgery) ---------- */
-function capOf(){return +(settings&&settings.cap)||20}
+function capOf(d){var c=settings&&settings.caps&&settings.caps[d||view.day];return +(c||(settings&&settings.cap))||20}
 function dayCount(d){return appts.filter(function(a){return a.date==d&&a.status!="No-show"}).length}
 function dayV(){var day=appts.filter(function(a){return a.date==view.day}).sort(function(a,b){return a.start-b.start}),cap=capOf(),n=day.filter(function(a){return a.status!="No-show"}).length;
 var d=pd(view.day),label=d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
 var h='<div class="top"><h1>'+label+'</h1><button class="btn" onclick="go(-1)" aria-label="Previous day">‹</button><button class="btn" onclick="view.day=off(0);render()">Today</button><button class="btn" onclick="go(1)" aria-label="Next day">›</button><button class="btn p" onclick="book()">Book surgery</button></div>';
-h+='<div class="row" style="margin-bottom:10px;gap:8px">';for(var i=-3;i<=3;i++){var k=addDays(view.day,i),c=dayCount(k);h+='<button class="btn pill'+(i==0?' on':'')+(c>=cap?' full':'')+'" onclick="view.day=\''+k+'\';render()"><b>'+pd(k).toLocaleDateString("en-US",{weekday:"short"})+' '+pd(k).getDate()+'</b><small>'+c+' / '+cap+'</small></button>'}h+='</div>';
+h+='<div class="row" style="margin-bottom:10px;gap:8px">';for(var i=-3;i<=3;i++){var k=addDays(view.day,i),c=dayCount(k),ck=capOf(k);h+='<button class="btn pill'+(i==0?' on':'')+(c>=ck?' full':'')+'" onclick="view.day=\''+k+'\';render()"><b>'+pd(k).toLocaleDateString("en-US",{weekday:"short"})+' '+pd(k).getDate()+'</b><small>'+c+' / '+ck+'</small></button>'}h+='</div>';
 var by={};day.forEach(function(a){if(a.status!="No-show"){by[a.svc]=(by[a.svc]||0)+1}});
-h+='<div class="card"><p style="margin:0"><b>'+n+' of '+cap+' spots booked</b>'+(n>=cap?' <span class="chip w">Full</span>':'')+'</p>'+(Object.keys(by).length?'<p style="margin:6px 0 0;color:var(--mute)">'+Object.keys(by).map(function(k){return by[k]+' '+k.toLowerCase()}).join(" · ")+'</p>':'')+(U.role=="admin"?'<button class="btn sm" style="margin-top:8px" onclick="capForm()">Set daily capacity</button>':'')+'</div>';
+h+='<div class="card"><p style="margin:0"><b>'+n+' of '+cap+' spots booked</b>'+(n>=cap?' <span class="chip w">Full</span>':'')+'</p>'+(Object.keys(by).length?'<p style="margin:6px 0 0;color:var(--mute)">'+Object.keys(by).map(function(k){return by[k]+' '+k.toLowerCase()}).join(" · ")+'</p>':'')+(U.role=="admin"?'<button class="btn sm" style="margin-top:8px" onclick="capForm()">Set capacity for this day</button>':'')+'</div>';
 if(!day.length)return h+'<p class="empty">No animals booked for this day. Book a surgery to get started.</p>';
 h+='<div class="card" style="margin-top:10px">'+day.map(function(a){var p=P(a.pet),flag=flagged(p,a.date);return '<button class="ap s-'+a.status.replace(" ","-")+(flag?" flag":"")+'" style="position:static;display:block;width:100%;text-align:left;margin:6px 0;height:auto;padding:10px" onclick="detail(\''+a.id+'\')"><b>'+esc(p.name)+' · '+esc(p.species||"Cat")+(p.w?' · '+p.w+' lb':'')+'</b>'+esc(a.svc)+(a.add&&a.add.length?' + '+a.add.length+' add-on'+(a.add.length>1?'s':''):'')+'<br>Drop-off '+hm(a.start)+' · '+esc(stLabel(a.status))+' · '+esc(p.owner)+(p.src?' · '+esc(p.src):'')+'</button>'}).join("")+'</div>';
 return h}
-function capForm(){openSheet('<h2>Daily capacity</h2><p style="color:var(--mute)">How many animals can you take per clinic day?</p><label for="cp_n">Animals per day</label><input id="cp_n" type="number" min="1" max="200" value="'+capOf()+'"><div id="cp_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="capSave()">Save</button>')}
-function capSave(){var n=Math.round(+$("#cp_n").value);if(!(n>=1&&n<=200))return fail("cp_err","Enter a number from 1 to 200.");settings.cap=n;save();closeSheet();render()}
+function capForm(){var d=pd(view.day).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}),own=settings.caps&&settings.caps[view.day];
+openSheet('<h2>Capacity for '+d+'</h2><p style="color:var(--mute)">How many animals can you take on this day? Other days keep their own capacity.</p><label for="cp_n">Animals this day</label><input id="cp_n" type="number" min="1" max="200" value="'+capOf(view.day)+'"><label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-top:10px"><input type="checkbox" id="cp_d" style="width:22px;min-height:22px">Also use this as the default for days I have not set (now '+(+settings.cap||20)+')</label><div id="cp_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="capSave()">Save</button>'+(own?'<button class="btn" style="width:100%;margin-top:8px" onclick="capClear()">Reset this day to the default</button>':''))}
+function capSave(){var n=Math.round(+$("#cp_n").value);if(!(n>=1&&n<=200))return fail("cp_err","Enter a number from 1 to 200.");settings.caps=settings.caps||{};settings.caps[view.day]=n;if($("#cp_d").checked)settings.cap=n;save();closeSheet();render()}
+function capClear(){if(settings.caps)delete settings.caps[view.day];save();closeSheet();render()}
 function bookD(pid){var h='<h2>Book surgery</h2><label for="bq">Find animal</label><input id="bq" type="search" placeholder="Search owner, name, or phone" oninput="bFilter()" autocomplete="off"><div id="bm" style="color:var(--mute);font-size:13px;margin-top:4px"></div><label for="bp">'+CFG.Animal+'</label><select id="bp" size="4" onchange="bPet();chkD()">'+petOpts("",pid||view.pet)+'</select>';
 h+='<label for="bs">Procedure</label><select id="bs" onchange="chkD()">'+Object.keys(CFG.svc).map(function(k){return '<option>'+k+'</option>'}).join("")+'</select>';
 h+='<div class="row"><div><label for="bd">Surgery date</label><input id="bd" type="date" value="'+view.day+'" onchange="chkD()"></div><div><label for="bt">Drop-off time</label><select id="bt">';for(var t=420;t<=720;t+=15)h+='<option value="'+t+'"'+(t==480?' selected':'')+'>'+hm(t)+'</option>';
 h+='</select></div></div><label>Add-ons</label><div>'+CFG.addons.map(function(f){return '<label style="display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;font-weight:600"><input type="checkbox" class="bk_ad" value="'+f+'" style="width:auto;min-height:0">'+f+'</label>'}).join("")+'</div><div id="bn"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="confirmBookD()">Book it</button>';openSheet(h);chkD()}
 function chkD(){var pid=$("#bp").value;if(!pid){$("#bn").innerHTML='<div class="note w">No animal matches. Try another name or phone, or add the animal in the '+CFG.Animals+' tab.</div>';return}
 var p=P(pid),d=$("#bd").value,svc=$("#bs").value,n=[],cnt=d?dayCount(d):0;
-if(d&&cnt>=capOf())n.push('<div class="note w">That day is full ('+cnt+' of '+capOf()+'). You can still book it, or pick another day.</div>');else if(d)n.push('<div class="note o">'+cnt+' of '+capOf()+' spots booked that day.</div>');
+if(d&&cnt>=capOf(d))n.push('<div class="note w">That day is full ('+cnt+' of '+capOf(d)+'). You can still book it, or pick another day.</div>');else if(d)n.push('<div class="note o">'+cnt+' of '+capOf(d)+' spots booked that day.</div>');
 if(/^Spay/.test(svc)&&p.sex=="Male")n.push('<div class="note w">'+esc(p.name)+' is recorded as male. Check the procedure.</div>');
 if(/^Neuter/.test(svc)&&p.sex=="Female")n.push('<div class="note w">'+esc(p.name)+' is recorded as female. Check the procedure.</div>');
 if(p.fixed&&/^(Spay|Neuter)/.test(svc))n.push('<div class="note w">'+esc(p.name)+' is already recorded as spayed or neutered.</div>');
@@ -150,6 +152,25 @@ $("#bn").innerHTML=n.join("")}
 function confirmBookD(){var pid=$("#bp").value,d=$("#bd").value;if(!pid||!d)return;var p=P(pid),svc=$("#bs").value,ad=[].slice.call(document.querySelectorAll(".bk_ad:checked")).map(function(x){return x.value});
 appts.push({id:"a"+Date.now(),pet:pid,staff:"",date:d,start:+$("#bt").value,dur:CFG.est(p,svc),svc:svc,status:"Booked",rec:0,note:"",add:ad});view.day=d;view.tab="sched";save();closeSheet();render()}
 
+/* ---------- Surgery calendar (rescue): free-text notes on a month calendar, separate from clinic days ---------- */
+var surgs=[],SG_EDIT=null;
+function surgOn(k){return surgs.filter(function(s){return s.date==k}).sort(function(a,b){return (a.time===""?9999:a.time)-(b.time===""?9999:b.time)})}
+function surgV(){var m=view.sm||(view.sm=off(0).slice(0,7)+"-01"),f=pd(m),y=f.getFullYear(),mo=f.getMonth(),st=new Date(y,mo,1-f.getDay(),12),today=off(0);
+var h='<div class="top"><h1>'+f.toLocaleDateString("en-US",{month:"long",year:"numeric"})+'</h1><button class="btn" onclick="surgMove(-1)" aria-label="Previous month">‹</button><button class="btn" onclick="view.sm=off(0).slice(0,7)+\'-01\';render()">Today</button><button class="btn" onclick="surgMove(1)" aria-label="Next month">›</button><button class="btn p" onclick="surgDay(\''+(today.slice(0,7)==m.slice(0,7)?today:m)+'\')">Add surgery note</button></div>';
+h+='<p style="color:var(--mute);margin-top:-6px">Notes for individual surgeries. This is separate from the clinic days roster.</p><div class="scal">'+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(function(d){return '<div class="sh">'+d+'</div>'}).join("");
+for(var i=0;i<42;i++){var d=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i,12),k=key(d);if(i>=35&&d.getMonth()!=mo)break;
+var ns=surgOn(k);h+='<button class="sc'+(d.getMonth()!=mo?' out':'')+(k==today?' now':'')+'" onclick="surgDay(\''+k+'\')" aria-label="'+d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+', '+ns.length+' note'+(ns.length==1?'':'s')+'"><b>'+d.getDate()+'</b>'+ns.slice(0,3).map(function(s){return '<span class="sn">'+(s.time===""?'':hm(s.time).replace(":00","")+' ')+esc(s.text)+'</span>'}).join("")+(ns.length>3?'<span class="sn">+'+(ns.length-3)+' more</span>':'')+'</button>'}
+return h+'</div>'}
+function surgMove(n){var f=pd(view.sm||off(0).slice(0,7)+"-01");f.setMonth(f.getMonth()+n);view.sm=key(f).slice(0,7)+"-01";render()}
+function surgDay(k){SG_EDIT=null;var ns=surgOn(k);
+var h='<h2>'+pd(k).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+'</h2>'+(ns.length?ns.map(function(s){return '<div class="card" style="padding:10px;margin:8px 0"><b>'+(s.time===""?'No time set':hm(s.time))+'</b><p style="margin:4px 0;white-space:pre-wrap">'+esc(s.text)+'</p>'+(s.by?'<small style="color:var(--mute)">Added by '+esc(s.by)+'</small><br>':'')+'<button class="btn sm" onclick="surgEdit(\''+s.id+'\')">Edit</button> <button class="btn sm" onclick="surgDel(\''+s.id+'\')">Delete</button></div>'}).join(""):'<p class="empty" style="padding:0">No notes for this day yet.</p>');
+h+='<h3 id="sg_h" style="margin-top:14px">Add a note</h3><label for="sg_tm">Time (optional)</label><select id="sg_tm"><option value="">No time</option>';for(var t=360;t<=1080;t+=15)h+='<option value="'+t+'">'+hm(t)+'</option>';
+h+='</select><label for="sg_t">Note</label><textarea id="sg_t" rows="3" placeholder="e.g. Spay, tabby cat, trap T-14, caretaker bringing at 8"></textarea><div id="sg_err"></div><button class="btn p" id="sg_b" style="width:100%;margin-top:10px" onclick="surgSave(\''+k+'\')">Add note</button>';openSheet(h)}
+function surgEdit(id){var s=surgs.find(function(x){return x.id==id});if(!s)return;SG_EDIT=id;$("#sg_tm").value=s.time===""?"":String(s.time);$("#sg_t").value=s.text;$("#sg_h").textContent="Edit note";$("#sg_b").textContent="Save changes";$("#sg_t").focus()}
+function surgSave(k){var t=clean($("#sg_t").value),tm=$("#sg_tm").value;if(!t)return fail("sg_err","Write a note first.");tm=tm===""?"":+tm;
+if(SG_EDIT){var s=surgs.find(function(x){return x.id==SG_EDIT});if(s){s.text=t;s.time=tm}}else surgs.push({id:"s"+Date.now(),date:k,time:tm,text:t,by:U?U.name:""});
+save();render();surgDay(k)}
+function surgDel(id){var s=surgs.find(function(x){return x.id==id});if(!s||!confirm("Delete this note?"))return;surgs=surgs.filter(function(x){return x.id!=id});save();render();surgDay(s.date)}
 var pets,appts,sent,view={tab:"sched",day:off(0),pet:"p1",q:""};
 function seed(){
 pets=[
@@ -174,7 +195,7 @@ function P(id){return pets.find(function(p){return p.id==id})}
 function est(p,svc){return CFG.est(p,svc)}
 function vaxIssues(p,date){if(!p.vax.length)return ["No vaccine record on file"];return p.vax.filter(function(v){return v[1]&&v[1]<=date}).map(function(v){return v[0]+(v[1]<off(0)?" expired ":" expires ")+hm2(v[1])})}
 function setType(t){TYPE=TYPES[t]?t:"grooming";CFG=TYPES[TYPE];SVC=CFG.svc;QS=CFG.qs.map(function(q){return q.q});OBS=CFG.obs;CONC=CFG.conc;FLAGS=CFG.flags;
-var n=document.querySelectorAll("nav button");n.forEach(function(b){if(b.dataset.t=="pets")b.innerHTML="<b>🐾</b>"+CFG.Animals;if(b.dataset.t=="sched")b.innerHTML="<b>📅</b>"+CFG.sched});
+var n=document.querySelectorAll("nav button");n.forEach(function(b){if(b.dataset.t=="pets")b.innerHTML="<b>🐾</b>"+CFG.Animals;if(b.dataset.t=="sched")b.innerHTML="<b>📅</b>"+CFG.sched;if(b.dataset.t=="surg")b.style.display=CFG.kind=="day"?"":"none"});if(CFG.kind!="day"&&view.tab=="surg")view.tab="sched";
 var sb2=document.querySelector(".sub");if(sb2)sb2.textContent=CFG.label+" scheduler"}
 function tpw(c,id){var e=$("#"+id);if(e)e.type=c.checked?"text":"password"}
 function pwT(id){return '<label style="display:flex;align-items:center;gap:8px;font-weight:600;margin:6px 0;min-height:32px"><input type="checkbox" style="width:20px;min-height:20px" onchange="tpw(this,\''+id+'\')">Show password</label>'}
@@ -200,7 +221,7 @@ function futureAppt(pid){return appts.some(function(a){return a.pet==pid&&a.date
 
 function render(){if(!gate())return;$("#navTeam").style.display=U.role=="admin"?"":"none";
 document.querySelectorAll("nav button").forEach(function(b){b.classList.toggle("on",b.dataset.t==view.tab)});
-var m=$("#main");m.innerHTML=who()+(view.tab=="sched"?sched():view.tab=="pets"?petsV():view.tab=="team"&&U.role=="admin"?teamV():msgs())}
+var m=$("#main");m.innerHTML=who()+(view.tab=="sched"?sched():view.tab=="surg"&&CFG.kind=="day"?surgV():view.tab=="pets"?petsV():view.tab=="team"&&U.role=="admin"?teamV():msgs())}
 function $(s){return document.querySelector(s)}
 
 function sched(){if(CFG.kind=="day")return dayV();if(!STAFF.some(function(s){return s.on}))return '<div class="top"><h1>Schedule</h1></div><div class="card"><p>No '+CFG.provider+'s yet. '+(U.role=="admin"?'Add employees in the Team tab and tick “Appears on the calendar as a '+CFG.provider+'”.':'Ask an admin to add a '+CFG.provider+'.')+'</p></div>';
@@ -224,11 +245,11 @@ function petsV(){
 var p=P(view.pet);
 var h='<div class="top"><h1>'+CFG.Animals+'</h1><button class="btn p" onclick="addPet()">Add '+CFG.animal+'</button></div><div class="split"><div><input id="ps" type="search" placeholder="Search by owner name or phone" aria-label="Search pets by owner name or phone" value="'+clean(view.q)+'" oninput="srch(this.value)" style="margin-bottom:10px"><div class="plist" id="pl">'+plist()+'</div></div>';
 if(!p)return h+'<div class="card"><p class="empty">No '+CFG.Animals.toLowerCase()+' yet. Use Add '+CFG.animal+' to create the first one.</p></div></div>';var ups=appts.filter(function(a){return a.pet==p.id&&a.date>=off(0)}).sort(function(a,b){return a.date<b.date?-1:1});
-h+='<div class="card"><div class="row" style="align-items:center"><h2 style="font-size:24px">'+p.name+'</h2><div style="text-align:right"><button class="btn p" onclick="book(\''+p.id+'\')">Book</button></div></div>';
+h+='<div class="card"><div class="row" style="align-items:center"><h2 style="font-size:24px">'+p.name+(p.deceased?' <span class="chip">Deceased</span>':'')+'</h2><div style="text-align:right">'+(p.deceased?'':'<button class="btn p" onclick="book(\''+p.id+'\')">Book</button> ')+'<button class="btn" onclick="addPet(\''+p.id+'\')">Edit profile</button></div></div>';
 h+='<p>'+(CFG.species&&p.species?p.species+' · ':'')+p.breed+' · '+p.w+' lbs'+(CFG.kind=="cal"?' ('+SIZE[sizeOf(p.w)]+')':'')+(CFG.coat?' · '+p.coat+' coat':'')+' · '+age(p)+' · '+sexTxt(p)+extraLine(p)+'<br>'+CFG.ownerL+': '+p.owner+' · '+p.phone+(p.phone2?' · '+p.phone2:'')+(p.ecName?'<br>Emergency contact: '+p.ecName+(p.ecRel?' ('+p.ecRel+')':'')+(p.ecPhone?' · '+p.ecPhone:''):'<br><span class="chip a">No emergency contact</span>')+'</p>'+B('editCt',p.id,'Edit contacts')+'<div>'+(tchips(p)||'<span class="chip o">No behavior flags</span>')+'</div>';
 h+=''+care(p)+'<h3 style="margin-top:16px">'+CFG.notesL+'</h3><p>'+p.notes+'</p>'+(p.last?'<p><b>Last visit ('+hm2(p.last)+'):</b> '+p.lastNote+'</p>':'<p><b>Last visit:</b> None yet. This is a new pet.</p>')+(CFG.kind=="cal"?'<p>Usually runs '+p.over+' min over the standard time. '+(p.every?'Rebook every '+p.every+' weeks.':'One-time visit, no rebook reminders.')+'</p>':'');
 h+=vaxSec(p);
-h+='<h3 style="margin-top:16px">Upcoming</h3>'+(ups.length?ups.map(function(a){return '<p style="margin:4px 0">'+hm2(a.date)+' at '+hm(a.start)+' · '+a.svc+'</p>'}).join(""):'<p class="empty" style="padding:0">Nothing booked.</p>')+'</div></div>';
+h+='<h3 style="margin-top:16px">Upcoming</h3>'+(ups.length?ups.map(function(a){return '<p style="margin:4px 0">'+hm2(a.date)+' at '+hm(a.start)+' · '+a.svc+'</p>'}).join(""):'<p class="empty" style="padding:0">Nothing booked.</p>')+decSec(p)+'</div></div>';
 return h}
 
 function clean(s){return String(s).replace(/[<>&"]/g,"").trim()}
@@ -238,8 +259,8 @@ function alRow(){return '<div class="row" style="margin-bottom:6px"><input place
 function issRow(){return '<div class="row" style="margin-bottom:6px"><select aria-label="Area of concern"><option value="">Area of concern</option>'+opts(AREAS)+'</select><select aria-label="Issue type">'+opts(ITYPES)+'</select><input placeholder="Details (optional)" aria-label="Issue details"></div>'}
 function addRowA(){$("#np_al").insertAdjacentHTML("beforeend",alRow())}
 function addRowI(){$("#np_is").insertAdjacentHTML("beforeend",issRow())}
-function readAl(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){var i=r.querySelectorAll("input");return i[0].value.trim()||i[1].value.trim()}).map(function(r){var i=r.querySelectorAll("input");return{cause:clean(i[0].value)||"Unknown cause",effect:clean(i[1].value)||"Not specified"}})}
-function readIs(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){return r.querySelector("select").value}).map(function(r){var s=r.querySelectorAll("select");return{area:s[0].value,type:s[1].value,note:clean(r.querySelector("input").value),date:off(0),done:false}})}
+function readAl(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){var i=r.querySelectorAll("input");return i[0].value.trim()||i[1].value.trim()}).map(function(r){var i=r.querySelectorAll("input");return{cause:clean(i[0].value)||"Unknown cause",effect:clean(i[1].value)||"Not specified",_i:r.dataset.i}})}
+function readIs(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){return r.querySelector("select").value}).map(function(r){var s=r.querySelectorAll("select");return{area:s[0].value,type:s[1].value,note:clean(r.querySelector("input").value),date:off(0),done:false,_i:r.dataset.i}})}
 var QS=[],CONC=[],OBS=[];
 function alertsFor(p,date){var l=[];
 vaxIssues(p,date).forEach(function(v){l.push(["Vaccine",v+". Confirm a current record or a signed waiver."])});
@@ -289,7 +310,7 @@ function sexTxt(p){return p.sex?p.sex+(p.fixed?(p.sex=="Female"?", spayed":", ne
 function fxLabel(){var v=$("#np_sx").value;$("#np_fxt").textContent=v=="Female"?"Spayed":v=="Male"?"Neutered":"Spayed or neutered"}
 function medRow(){return '<div class="row" style="margin-bottom:6px"><input placeholder="Condition, e.g. diabetes, arthritis" aria-label="Medical condition"><input placeholder="Medication or handling notes" aria-label="Medication or handling notes"></div>'}
 function addRowM(){$("#np_md").insertAdjacentHTML("beforeend",medRow())}
-function readMed(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){return r.querySelector("input").value.trim()}).map(function(r){var i=r.querySelectorAll("input");return{cond:clean(i[0].value),note:clean(i[1].value),date:off(0),done:false}})}
+function readMed(sel){return [].slice.call(document.querySelectorAll(sel+" .row")).filter(function(r){return r.querySelector("input").value.trim()}).map(function(r){var i=r.querySelectorAll("input");return{cond:clean(i[0].value),note:clean(i[1].value),date:off(0),done:false,_i:r.dataset.i}})}
 function medList(p){var a=p.medical.map(function(m,i){return [m,i]}).filter(function(r){return !r[0].done});
 return a.length?a.map(function(r){var m=r[0];return '<div class="msg" style="grid-template-columns:1fr auto"><div><span class="chip w">Medical</span><b>'+m.cond+'</b> · noted '+hm2(m.date)+(m.note?'<p>'+m.note+'</p>':'')+'</div>'+B('endMed',p.id+'|'+r[1],'Remove')+'</div>'}).join(""):'<p class="empty" style="padding:0">None recorded.</p>'}
 function addMed(id){openSheet('<h2>Add medical condition for '+P(id).name+'</h2><p style="color:var(--mute)">Add the condition and any medication or handling notes.</p><div id="ex_md">'+medRow()+'</div><button class="btn p" style="width:100%;margin-top:10px" onclick="saveMed(\''+id+'\')">Save condition</button>')}
@@ -337,7 +358,14 @@ function visitHist(p){var v=appts.filter(function(a){return a.pet==p.id&&a.co}).
 return '<h3 style="margin-top:16px">Visit history</h3>'+(v.length?v.map(function(a){var c=a.co;return '<div class="msg" style="grid-template-columns:1fr"><div><b>'+hm2(a.date)+'</b> · '+a.svc+' <span class="chip '+(c.beh=="Challenging"?"a":"o")+'">'+c.beh+'</span>'+c.concerns.map(function(x){return '<span class="chip '+(x.sev=="Severe"?"w":"a")+'">'+x.label+(x.area?': '+x.area.toLowerCase():'')+', '+x.sev.toLowerCase()+'</span>'}).join("")+(c.did?'<p>'+c.did+'</p>':'')+'</div></div>'}).join(""):'<p class="empty" style="padding:0">No visit reports yet.</p>')}
 var BOV=false;
 function pmatch(p,q){q=clean(q).toLowerCase();if(!q)return true;var d=q.replace(/\D/g,"");return p.owner.toLowerCase().indexOf(q)>-1||p.name.toLowerCase().indexOf(q)>-1||[p.phone,p.phone2].some(function(n){return d.length>=3&&n.replace(/\D/g,"").indexOf(d)>-1})}
-function petOpts(q,sel){return pets.filter(function(p){return pmatch(p,q)}).map(function(p){return '<option value="'+p.id+'"'+(p.id==sel?' selected':'')+'>'+p.name+' · '+p.owner+' · '+p.phone+'</option>'}).join("")}
+function decSec(p){if(p.deceased)return '<h3 style="margin-top:16px">Record</h3><div class="note w">Marked deceased on '+hm2(p.deceased.date)+', '+p.deceased.date.slice(0,4)+'.'+(p.deceased.note?' '+esc(p.deceased.note):'')+' Reminders and rebooking are turned off.</div><button class="btn sm" onclick="decUndo(\''+p.id+'\')">Undo, marked by mistake</button>';
+return '<h3 style="margin-top:16px">Record</h3><button class="btn" onclick="decForm(\''+p.id+'\')">Mark deceased</button>'}
+function decForm(id){var p=P(id),n=appts.filter(function(a){return a.pet==id&&a.date>=off(0)&&!a.ci&&!a.co&&a.status!="Completed"}).length;
+openSheet('<h2>Mark '+esc(p.name)+' deceased</h2><p style="color:var(--mute)">This turns off reminders and rebooking'+(n?' and removes '+n+' upcoming appointment'+(n>1?'s':''):'')+'. Past visits and records stay on file. You can undo it.</p><label for="dc_d">Date</label><input id="dc_d" type="date" value="'+off(0)+'" max="'+off(0)+'"><label for="dc_n">Note (optional)</label><input id="dc_n" placeholder="e.g. passed at home"><div id="dc_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="decSave(\''+id+'\')">Mark deceased</button>')}
+function decSave(id){var p=P(id),d=$("#dc_d").value;if(!d)return fail("dc_err","Choose a date.");p.deceased={date:d,note:clean($("#dc_n").value)};
+appts=appts.filter(function(a){return !(a.pet==id&&a.date>=off(0)&&!a.ci&&!a.co&&a.status!="Completed")});save();closeSheet();render()}
+function decUndo(id){delete P(id).deceased;save();render()}
+function petOpts(q,sel){return pets.filter(function(p){return !p.deceased&&pmatch(p,q)}).map(function(p){return '<option value="'+p.id+'"'+(p.id==sel?' selected':'')+'>'+p.name+' · '+p.owner+' · '+p.phone+'</option>'}).join("")}
 function bPet(){BOV=false;var p=P($("#bp").value);if(p)$("#br").value=String(p.every==5?4:p.every);chk()}
 function bFilter(){var s=$("#bp"),cur=s.value;s.innerHTML=petOpts($("#bq").value,cur);var n=s.options.length;$("#bm").textContent=n?(n==1?"1 match":n+" matches"):"No matches";if(n&&s.value!=cur)bPet();else chk()}
 function layout(list){var L=list.slice().sort(function(a,b){return a.start-b.start||b.dur-a.dur}),out=[],cl=[],ends=[],mx=0;
@@ -361,15 +389,15 @@ function okmsg(id,m){var e=$("#"+id);if(e)e.innerHTML='<div class="note o">'+m+'
 /* ---------- Shared data: load, save (with merge), live updates ---------- */
 function ind(t){DB.txt=t;var e=$("#sync");if(e)e.textContent=t}
 function clone(o){return JSON.parse(JSON.stringify(o))}
-function applyData(d){pets=d.pets||[];appts=d.appts||[];sent=d.sent||{};settings=d.settings||{}}
-function snap(){return clone({pets:pets,appts:appts,sent:sent,settings:settings})}
-function norms(d){return{pets:d.pets||[],appts:d.appts||[],sent:d.sent||{},settings:d.settings||{}}}
+function applyData(d){pets=d.pets||[];appts=d.appts||[];sent=d.sent||{};settings=d.settings||{};surgs=d.surgs||[]}
+function snap(){return clone({pets:pets,appts:appts,sent:sent,settings:settings,surgs:surgs})}
+function norms(d){return{pets:d.pets||[],appts:d.appts||[],sent:d.sent||{},settings:d.settings||{},surgs:d.surgs||[]}}
 function idx(l){var o={};(l||[]).forEach(function(x){o[x.id]=x});return o}
 function mergeList(b,m,t){var bm=idx(b),mm=idx(m),out=idx(t);
 Object.keys(mm).forEach(function(id){if(!bm[id]||JSON.stringify(bm[id])!=JSON.stringify(mm[id]))out[id]=mm[id]});
 Object.keys(bm).forEach(function(id){if(!mm[id])delete out[id]});
 return Object.keys(out).map(function(k){return out[k]})}
-function mergeData(b,m,t){return{pets:mergeList(b.pets,m.pets,t.pets),appts:mergeList(b.appts,m.appts,t.appts),sent:Object.assign({},t.sent||{},m.sent||{}),settings:Object.assign({},t.settings||{},m.settings||{})}}
+function mergeData(b,m,t){return{pets:mergeList(b.pets,m.pets,t.pets),appts:mergeList(b.appts,m.appts,t.appts),surgs:mergeList(b.surgs,m.surgs,t.surgs),sent:Object.assign({},t.sent||{},m.sent||{}),settings:Object.assign({},t.settings||{},m.settings||{},{caps:Object.assign({},(t.settings||{}).caps||{},(m.settings||{}).caps||{})})}}
 function softRender(){if(!U||!ORG)return;var a=document.activeElement;if(a&&a.id=="ps")return;render()}
 async function loadData(){var r=await sb.from("org_data").select("data,version").eq("org_id",ORG).single();if(r.error)throw r.error;
 DB.ver=r.data.version;DB.base=clone(norms(r.data.data||{}));applyData(clone(DB.base))}
@@ -453,7 +481,7 @@ boot()}
 
 /* ---------- Team data ---------- */
 function who(){return '<div style="color:var(--mute);font-size:13px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px"><span>'+esc(ORGROW.name)+' · '+esc(U.name)+' ('+(U.role=="admin"?"Admin":"Staff")+')</span><span id="sync">'+esc(DB.txt)+'</span></div>'}
-function buildStaff(){STAFF=TEAM.filter(function(u){return u.groomer&&(u.status=="active"||u.status=="inactive")}).map(function(u){return{id:u.id,name:esc((u.name||u.email).split(" ")[0]),role:esc(u.skills||"Groomer"),small:u.small,on:u.status=="active"}});
+function buildStaff(){STAFF=TEAM.filter(function(u){return u.groomer&&(u.status=="active"||u.status=="inactive")}).map(function(u){return{id:u.id,name:esc((u.name||u.email).split(" ")[0]),role:esc(u.skills||(CFG.roles?"":"Groomer")),small:u.small,on:u.status=="active"}});
 var st=$("#stc");if(!st){st=document.createElement("style");st.id="stc";document.head.appendChild(st)}
 st.textContent=":root{"+STAFF.map(function(s,i){return "--st-"+s.id+":var(--stc"+(i%6)+");"}).join("")+"}"}
 async function loadTeam(){var r=await sb.from("profiles").select("*").eq("org_id",ORG).order("created_at");if(r.error)throw r.error;TEAM=r.data||[];
@@ -467,14 +495,17 @@ if(pend.length)h+='<div class="card" style="margin-bottom:14px"><h3>Waiting for 
 if(INVITES.length)h+='<div class="card" style="margin-bottom:14px"><h3>Invited, not signed up yet</h3>'+INVITES.map(function(x){return '<div class="msg" style="grid-template-columns:1fr auto"><div><b>'+esc(x.name||x.email)+'</b><p>'+esc(x.email)+' · '+(x.role=="admin"?"Admin":"Staff")+'</p></div>'+B('cancelInv',x.id,'Cancel invite')+'</div>'}).join("")+'</div>';
 h+='<div class="card"><h3>Employees</h3><table><tr><th>Name</th><th>Access</th><th>Calendar</th><th>Status</th><th></th></tr>'+act.map(function(x){return '<tr><td><b>'+esc(x.name)+'</b><br><small style="color:var(--mute)">'+esc(x.email)+'</small></td><td>'+(x.role=="admin"?"Admin":"Staff")+'</td><td>'+(x.groomer?'<span class="dot" style="--sc:var(--st-'+x.id+')"></span>Yes':"No")+'</td><td>'+(x.status=="active"?'<span class="chip o">Active</span>':'<span class="chip w">Deactivated</span>')+'</td><td>'+B('empForm',x.id,'Edit')+'</td></tr>'}).join("")+'</table></div>';
 return h}
+function skillsH(x){if(!CFG.roles)return '<label for="em_s">Skills shown under their name</label><input id="em_s" value="'+esc(x.skills)+'" placeholder="e.g. All breeds, hand-stripping">';
+var l=CFG.roles.slice();if(x.skills&&l.indexOf(x.skills)<0)l.push(x.skills);
+return '<label for="em_s">Role</label><select id="em_s"><option value="">Choose a role</option>'+l.map(function(r){return '<option'+(r==x.skills?' selected':'')+'>'+esc(r)+'</option>'}).join("")+'</select>'}
 function empForm(id){if(!U||U.role!="admin")return;var x=id?TEAM.find(function(u){return u.id==id}):{name:"",email:"",role:"staff",groomer:true,skills:"",small:false,status:"active"};if(!x)return;
 var isAdm=x.role=="admin",h='<h2>'+(id?'Edit employee':'Invite employee')+'</h2><label for="em_n">Full name</label><input id="em_n" value="'+esc(x.name)+'"><label for="em_e">Email (used to sign in)</label><input id="em_e" type="email" value="'+esc(x.email)+'"'+(id?' disabled':'')+'><label for="em_r">Access</label><select id="em_r" disabled><option>'+(isAdm?'Admin: also manages the team':'Staff: calendar, pets, messages')+'</option></select><p style="color:var(--mute);margin:4px 0 0;font-size:13px">Only the platform owner can make someone an admin.</p>';
-h+='<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_g" style="width:22px;min-height:22px"'+(x.groomer?' checked':'')+'>Appears on the calendar as a '+CFG.provider+'</label><label for="em_s">Skills shown under their name</label><input id="em_s" value="'+esc(x.skills)+'" placeholder="e.g. All breeds, hand-stripping"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_sm" style="width:22px;min-height:22px"'+(x.small?' checked':'')+'>Small and medium dogs only</label><div id="em_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveEmp(\''+(id||"")+'\')">'+(id?'Save':'Save invitation')+'</button>';
+h+=(CFG.kind=="cal"?'<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_g" style="width:22px;min-height:22px"'+(x.groomer?' checked':'')+'>Appears on the calendar as a '+CFG.provider+'</label>':'')+skillsH(x)+''+(TYPE=="grooming"?'<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="em_sm" style="width:22px;min-height:22px"'+(x.small?' checked':'')+'>Small and medium dogs only</label>':'')+'<div id="em_err"></div><button class="btn p" style="width:100%;margin-top:12px" onclick="saveEmp(\''+(id||"")+'\')">'+(id?'Save':'Save invitation')+'</button>';
 if(id){h+='<button class="btn" style="width:100%;margin-top:8px" onclick="resetEmail(\''+id+'\')">Send password reset email</button>';if(id!=U.id&&!isAdm)h+='<button class="btn" style="width:100%;margin-top:8px" onclick="toggleEmp(\''+id+'\')">'+(x.status=="active"?'Deactivate (can no longer sign in)':'Reactivate')+'</button>'}
 openSheet(h)}
 async function saveEmp(id){if(!U||U.role!="admin")return;
-var n=clean($("#em_n").value),e=clean($("#em_e").value).toLowerCase(),g=$("#em_g").checked,s=clean($("#em_s").value),sm=$("#em_sm").checked,x=id?TEAM.find(function(u){return u.id==id}):null;
-if(!n)return fail("em_err","Enter a name.");
+var n=clean($("#em_n").value),e=clean($("#em_e").value).toLowerCase(),g=$("#em_g")?$("#em_g").checked:false,s=clean($("#em_s").value),sm=$("#em_sm")?$("#em_sm").checked:false,x=id?TEAM.find(function(u){return u.id==id}):null;
+if(!n)return fail("em_err","Enter a name.");if(CFG.roles&&!s)return fail("em_err","Choose a role.");
 if(!x){if(!validEmail(e))return fail("em_err","Enter a valid email.");
 if(TEAM.some(function(u){return u.email.toLowerCase()==e}))return fail("em_err","That person already has an account in your team.")}
 var r=x?await sb.rpc("admin_set_member",{uid:id,new_name:n,new_role:x.role,new_groomer:g,new_skills:s,new_small:sm,new_status:x.status}):await sb.from("invites").insert({org_id:ORG,email:e,name:n,role:"staff",groomer:g,skills:s,small:sm});
@@ -559,11 +590,12 @@ pets.forEach(function(p){var s=S[p.id]||{},x=SX[p.id]||["",0];if(p.sex===undefin
 function plist(){var q=clean(view.q).toLowerCase(),d=q.replace(/\D/g,"");
 var l=pets.filter(function(p){if(!q)return true;return p.owner.toLowerCase().indexOf(q)>-1||p.name.toLowerCase().indexOf(q)>-1||([p.phone,p.phone2].some(function(n){return d.length>=3&&n.replace(/\D/g,"").indexOf(d)>-1}))});
 if(!l.length)return '<p class="empty">No pets match that search. Try part of the owner’s name or the last 4 digits of the phone, or add a new pet.</p>';
-return l.map(function(x){return '<button class="'+(x.id==view.pet?"on":"")+'" onclick="view.pet=\''+x.id+'\';render()"><b>'+x.name+'</b> '+(vaxIssues(x,off(14)).length?'<span class="chip w">Vaccine</span>':'')+'<br><small>'+x.breed+' · '+x.owner+'<br>'+x.phone+'</small></button>'}).join("")}
+return l.map(function(x){return '<button class="'+(x.id==view.pet?"on":"")+'" onclick="view.pet=\''+x.id+'\';render()"><b>'+x.name+'</b> '+(x.deceased?'<span class="chip">Deceased</span>':vaxIssues(x,off(14)).length?'<span class="chip w">Vaccine</span>':'')+'<br><small>'+x.breed+' · '+x.owner+'<br>'+x.phone+'</small></button>'}).join("")}
 function srch(v){view.q=v;$("#pl").innerHTML=plist()}
 var FLAGS=[];
-function addPet(){
-var h='<h2>Add '+CFG.animal+'</h2><label for="np_o">'+CFG.ownerL+' name</label><input id="np_o" autocomplete="off"><label for="np_ph">Owner phone</label><input id="np_ph" type="tel" placeholder="(559) 555-0100" oninput="fillOwner()"><div id="np_n"></div>'
+var EDITID=null,EDITKEEP=[];
+function addPet(eid){EDITID=eid||null;EDITKEEP=[];
+var h='<h2>'+(EDITID?'Edit ':'Add ')+CFG.animal+'</h2><label for="np_o">'+CFG.ownerL+' name</label><input id="np_o" autocomplete="off"><label for="np_ph">Owner phone</label><input id="np_ph" type="tel" placeholder="(559) 555-0100" oninput="fillOwner()"><div id="np_n"></div>'
 +'<label for="np_p2">Secondary phone (optional)</label><input id="np_p2" type="tel"><div class="row"><div><label for="np_en">Emergency contact name</label><input id="np_en"></div><div><label for="np_ep">Emergency phone</label><input id="np_ep" type="tel"></div></div><label for="np_er">Relationship to owner</label><input id="np_er" placeholder="e.g. spouse, neighbor">'
 +'<label for="np_n1">'+CFG.Animal+' name</label><input id="np_n1" autocomplete="off"><label for="np_b">Breed'+(CFG.kind=="cal"?'':' or description (optional)')+'</label><input id="np_b" autocomplete="off">'+typeFields()
 +'<div class="row"><div><label for="np_sx">Sex</label><select id="np_sx" onchange="fxLabel()"><option value="">Choose</option><option>Female</option><option>Male</option></select></div><div><label>Fixed</label><label style="display:flex;align-items:center;gap:8px;font-weight:600;min-height:44px;margin:0"><input type="checkbox" id="np_fx" style="width:22px;min-height:22px"><span id="np_fxt">Spayed or neutered</span></label></div></div>'
@@ -575,22 +607,36 @@ var h='<h2>Add '+CFG.animal+'</h2><label for="np_o">'+CFG.ownerL+' name</label><
 +'<label>Current issues: medical conditions and medications</label><div id="np_md">'+medRow()+'</div><button class="btn sm" onclick="addRowM()">Add another condition</button><label>Current issues: skin and body concerns (rash, irritation, sensitivity)</label><div id="np_is">'+issRow()+'</div><button class="btn sm" onclick="addRowI()">Add another issue</button>'
 +'<label for="np_no">'+CFG.notesL+'</label><textarea id="np_no" rows="2"></textarea>'
 +'<label for="np_x">Additional notes (optional)</label><textarea id="np_x" rows="2" placeholder="Anything else worth knowing"></textarea>'
-+rebookH()+'<h3 style="margin-top:16px">Vaccine records</h3><div id="np_vx">'+vxBlock()+'</div><div id="np_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="savePet()">Save '+CFG.animal+'</button>';
-openSheet(h)}
++rebookH()+(EDITID?'':'<h3 style="margin-top:16px">Vaccine records</h3><div id="np_vx">'+vxBlock()+'</div>')+'<div id="np_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="savePet()">'+(EDITID?'Save changes':'Save '+CFG.animal)+'</button>';
+openSheet(h);if(EDITID)fillEdit(P(EDITID))}
 function fillOwner(){var d=$("#np_ph").value.replace(/\D/g,""),m=d.length>=10&&pets.find(function(p){return p.phone.replace(/\D/g,"")==d});
 $("#np_n").innerHTML=m?'<div class="note o">Existing client: '+m.owner+'. This pet will be added to their account.</div>':"";if(m){$("#np_o").value=m.owner;$("#np_p2").value=m.phone2||"";$("#np_en").value=m.ecName||"";$("#np_ep").value=m.ecPhone||"";$("#np_er").value=m.ecRel||""}}
+function setSel(e,v){if(!e)return;if(v&&![].some.call(e.options,function(o){return o.value==v||o.text==v}))e.insertAdjacentHTML("beforeend","<option>"+esc(v)+"</option>");e.value=v||""}
+function fillRows(id,list,mk,fn){var c=$("#"+id);c.innerHTML="";(list||[]).forEach(function(x,k){c.insertAdjacentHTML("beforeend",mk());var r=c.lastElementChild;r.dataset.i=k;fn(r,x)});if(!(list||[]).length)c.insertAdjacentHTML("beforeend",mk())}
+function fillEdit(p){var s=function(i,v){var e=$("#"+i);if(e&&v!=null)setSel(e.tagName=="SELECT"?e:null,v)||(e.tagName!="SELECT"&&(e.value=v))};
+s("np_o",p.owner);s("np_ph",p.phone);s("np_p2",p.phone2);s("np_en",p.ecName);s("np_ep",p.ecPhone);s("np_er",p.ecRel);s("np_n1",p.name);s("np_b",p.breed=="Mixed or unknown"?"":p.breed);s("np_sp",p.species);s("np_src",p.src);s("np_tr",p.trap);s("np_co",p.colony);s("np_mc",p.chip);s("np_sx",p.sex);fxLabel();$("#np_fx").checked=!!p.fixed;s("np_w",p.w);
+if(CFG.ageMode=="approx"){var ai=AGES.findIndex(function(a){return a[0]==p.ageTxt});if(ai>=0)$("#np_y").value=String(ai)}else s("np_y",p.born);
+if(CFG.coat)s("np_c",p.coat);var known=[];document.querySelectorAll(".np_f").forEach(function(c){c.checked=p.t.indexOf(c.value)>-1;known.push(c.value)});
+var others=p.t.filter(function(t){return known.indexOf(t)<0});s("np_t",others[0]||"");EDITKEEP=others.slice(1);
+document.querySelectorAll(".np_s").forEach(function(c){c.checked=(p.sens||[]).indexOf(c.value)>-1});s("np_nl",p.nails);s("np_dg",p.dogs);s("np_no",p.notes=="No notes yet."?"":p.notes);
+if($("#np_e")&&[].some.call($("#np_e").options,function(o){return o.value==String(p.every)}))$("#np_e").value=String(p.every);
+fillRows("np_al",p.allergies,alRow,function(r,a){var i=r.querySelectorAll("input");i[0].value=a.cause;i[1].value=a.effect});
+fillRows("np_md",p.medical,medRow,function(r,m){var i=r.querySelectorAll("input");i[0].value=m.cond;i[1].value=m.note||""});
+fillRows("np_is",p.issues,issRow,function(r,m){var q=r.querySelectorAll("select");setSel(q[0],m.area);setSel(q[1],m.type);r.querySelector("input").value=m.note||""})}
+function mergeEdit(p){var O=EDITID?P(EDITID):null;["allergies","medical","issues"].forEach(function(k){p[k]=p[k].map(function(x){var i=x._i;delete x._i;var o=O&&i!=null&&i!==""?O[k][+i]:null;if(!o)return x;var y=Object.assign({},o,x);if(k!="allergies"){y.date=o.date;y.done=o.done}return y})});
+if(!O)return;p.id=O.id;p.over=O.over;p.last=O.last;p.lastNote=O.lastNote;p.vax=O.vax;p.extra=(O.extra||[]).concat(p.extra||[]);if(O.deceased)p.deceased=O.deceased;Object.assign(O,p)}
 async function savePet(){
 var g=function(i){return clean($("#"+i).value)},err=[];
 var o=g("np_o"),ph=g("np_ph"),n=g("np_n1"),b=g("np_b"),w=+$("#np_w").value,y=ageYear(),dg=ph.replace(/\D/g,"");
 if(!o)err.push("owner name");if(dg.length!=10)err.push("a 10-digit phone number");if(!n)err.push(CFG.animal+" name");if(!b&&CFG.kind=="cal")err.push("breed");if(!$("#np_sx").value)err.push("sex");if(!(w>0))err.push("weight");if(!(y>=1995&&y<=new Date().getFullYear()))err.push(CFG.ageMode=="approx"?"approximate age":"birth year");
 if(err.length){$("#np_err").innerHTML='<div class="note w">Add '+err.join(", ")+' to save.</div>';return}
-var t=[].slice.call(document.querySelectorAll(".np_f:checked")).map(function(x){return x.value}),ot=g("np_t");if(ot)t.push(ot);
+var t=[].slice.call(document.querySelectorAll(".np_f:checked")).map(function(x){return x.value}),ot=g("np_t");if(ot)t.push(ot);if(EDITID)t=t.concat(EDITKEEP);
 var vrows=vxRead($("#np_vx"));
 var p={id:"p"+Date.now(),name:n,breed:b||"Mixed or unknown",w:w,coat:CFG.coat?$("#np_c").value:"",born:y,owner:o,phone:"("+dg.slice(0,3)+") "+dg.slice(3,6)+"-"+dg.slice(6),t:t,notes:g("np_no")||"No notes yet.",over:0,every:$("#np_e")?+$("#np_e").value:0,vax:[],last:null,lastNote:"",phone2:fmtPh($("#np_p2").value),ecName:g("np_en"),ecPhone:fmtPh($("#np_ep").value),ecRel:g("np_er"),extra:g("np_x")?[{text:g("np_x"),date:off(0)}]:[],sex:$("#np_sx").value,fixed:$("#np_fx").checked,sens:[].slice.call(document.querySelectorAll(".np_s:checked")).map(function(x){return x.value}),nails:$("#np_nl")?$("#np_nl").value:"",dogs:$("#np_dg").value,allergies:readAl("#np_al"),medical:readMed("#np_md"),issues:readIs("#np_is")};
-Object.assign(p,typeVals());try{$("#np_err").innerHTML='<div class="note o">Saving…</div>';p.vax=await vxBuild(p.id,vrows)}catch(e){$("#np_err").innerHTML='<div class="note w">'+esc(e.message||"Upload failed.")+'</div>';return}pets.push(p);view.pet=p.id;view.q="";view.tab="pets";save();closeSheet();render()}
+Object.assign(p,typeVals());mergeEdit(p);if(!EDITID)try{$("#np_err").innerHTML='<div class="note o">Saving…</div>';p.vax=await vxBuild(p.id,vrows)}catch(e){$("#np_err").innerHTML='<div class="note w">'+esc(e.message||"Upload failed.")+'</div>';return}if(!EDITID)pets.push(p);view.pet=p.id;view.q="";view.tab="pets";save();closeSheet();render()}
 function queue(){
 var q=[],now=new Date(),today=off(0);
-appts.filter(function(a){return a.date>=today&&a.status!="Completed"&&a.status!="No-show"&&a.status!="Ready"}).forEach(function(a){
+appts.filter(function(a){return a.date>=today&&a.status!="Completed"&&a.status!="No-show"&&a.status!="Ready"&&!(P(a.pet)||{}).deceased}).forEach(function(a){
 var p=P(a.pet);
 CFG.rem.map(function(r){return [r[0],r[1],r[2](p,a)]}).forEach(function(r){
 var at=new Date(pd(a.date));at.setHours(0,a.start-r[0]*60,0,0);
@@ -598,7 +644,7 @@ var quiet=at.getHours()<8||at.getHours()>=20;if(quiet){at.setHours(8,0,0,0);if(a
 q.push({id:a.id+r[0],at:at,type:r[1],pet:p,txt:r[2],quiet:quiet})});
 var vi=vaxIssues(p,a.date);if(vi.length)q.push({id:a.id+"v",at:new Date(now.getTime()),type:"Vaccine warning",pet:p,txt:"Heads up: "+vi.join(", ")+" before "+p.name+"’s visit on "+hm2(a.date)+". Please send an updated record.",quiet:false,warn:true})});
 appts.filter(function(a){return a.co}).forEach(function(a){q.push({id:a.id+"co",at:new Date(),type:"Visit report",pet:P(a.pet),txt:a.co.msg,quiet:false})});
-pets.forEach(function(p){if(CFG.nudge&&p.last&&p.every&&!futureAppt(p.id)){var due=addDays(p.last,p.every*7);if(due<=addDays(today,7))q.push({id:p.id+"r",at:new Date(now.getTime()),type:"Rebook nudge",pet:p,txt:CFG.nudge(p),quiet:false})}});
+pets.forEach(function(p){if(CFG.nudge&&!p.deceased&&p.last&&p.every&&!futureAppt(p.id)){var due=addDays(p.last,p.every*7);if(due<=addDays(today,7))q.push({id:p.id+"r",at:new Date(now.getTime()),type:"Rebook nudge",pet:p,txt:CFG.nudge(p),quiet:false})}});
 return q.sort(function(a,b){return a.at-b.at})}
 function msgs(){
 var q=queue(),now=new Date();

@@ -69,3 +69,9 @@ select,input,textarea{width:100%;border:1px solid var(--line);background:var(--b
 button.chd{border:0;border-top:4px solid var(--sc);border-bottom:1px solid var(--line);text-align:left;cursor:pointer;min-height:58px;font-family:inherit;color:inherit}
 @media (max-width:700px){.app{grid-template-columns:1fr;grid-template-rows:1fr auto}nav{flex-direction:row;justify-content:space-around;border-right:0;border-top:1px solid var(--line);order:2;padding:6px}.logo{display:none}.split{grid-template-columns:1fr}main{padding:14px}}
 .pill.full{border-color:var(--bad,#b3261e)}
+.scal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.scal .sh{font-weight:700;color:var(--mute);text-align:center;font-size:13px;padding:4px 0}
+.scal .sc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:96px;padding:6px;text-align:left;border:1px solid var(--line,#d9d9d9);border-radius:8px;background:var(--panel,#fff);color:inherit;cursor:pointer;overflow:hidden;font:inherit}
+.scal .sc.out{opacity:.5}.scal .sc.now{border-color:var(--acc,#0E7C86);box-shadow:inset 0 0 0 1px var(--acc,#0E7C86)}
+.scal .sn{display:block;width:100%;font-size:12px;line-height:1.25;background:color-mix(in srgb,var(--acc,#0E7C86) 14%,var(--panel,#fff));border-radius:4px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.scal .sc{min-height:64px;padding:4px}.scal .sn{font-size:10px}}
