@@ -59,3 +59,9 @@ Staff can attach a photo or PDF to each vaccine record. Grooming has a simple Ra
 ## Updating an existing project
 
 Run `supabase-update-types-and-vaccines.sql` once in the Supabase SQL Editor, then upload the files in this folder to GitHub. New projects only need `supabase-setup.sql`.
+
+## Partner clinics and referrals
+
+Admins open the **Partners** tab to see their organization's private partner code and to link another clinic by entering that clinic's code. Once linked, any staff member can choose a partner clinic in the booking form to send a request (with the owner's consent ticked). The partner sees it in **Referrals** and must approve it before it goes on their schedule. After that, the partner's status changes (checked in, in progress, ready, completed) show up on the sender's Referrals page. Only the request itself is shared, never either clinic's other data.
+
+Run `supabase-update-partners.sql` once to add this (new projects get it from `supabase-setup.sql`).

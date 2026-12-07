@@ -138,7 +138,7 @@ openSheet('<h2>Capacity for '+d+'</h2><p style="color:var(--mute)">How many anim
 function capSave(){var n=Math.round(+$("#cp_n").value);if(!(n>=1&&n<=200))return fail("cp_err","Enter a number from 1 to 200.");settings.caps=settings.caps||{};settings.caps[view.day]=n;if($("#cp_d").checked)settings.cap=n;save();closeSheet();render()}
 function capClear(){if(settings.caps)delete settings.caps[view.day];save();closeSheet();render()}
 var BK_PRE=null;
-function bookD(pid){var h='<h2>Book surgery</h2><label for="bq">Find animal</label><input id="bq" type="search" placeholder="Search owner, name, or phone" oninput="bFilter()" autocomplete="off"><div id="bm" style="color:var(--mute);font-size:13px;margin-top:4px"></div><label for="bp">'+CFG.Animal+'</label><select id="bp" size="4" onchange="bPet();chkD()">'+petOpts("",pid||view.pet)+'</select>';
+function bookD(pid){var h='<h2>Book surgery</h2><label for="bq">Find animal</label><input id="bq" type="search" placeholder="Search owner, name, or phone" oninput="bFilter()" autocomplete="off"><div id="bm" style="color:var(--mute);font-size:13px;margin-top:4px"></div><label for="bp">'+CFG.Animal+'</label><select id="bp" size="4" onchange="bPet();chkD()">'+petOpts("",pid||view.pet)+'</select>'+refSel();
 h+='<label for="bs">Procedure</label><select id="bs" onchange="chkD()">'+Object.keys(CFG.svc).map(function(k){return '<option>'+k+'</option>'}).join("")+'</select>';
 h+='<div class="row"><div><label for="bd">Surgery date</label><input id="bd" type="date" value="'+view.day+'" onchange="chkD()"></div><div><label for="bt">Drop-off time</label><select id="bt">';for(var t=420;t<=720;t+=15)h+='<option value="'+t+'"'+(t==480?' selected':'')+'>'+hm(t)+'</option>';
 h+='</select></div></div><div id="bk_sg" style="display:none"><label for="bk_sn">If surgery, what procedure?</label><textarea id="bk_sn" rows="3" placeholder="e.g. Spay, pregnant. Watch for anesthesia sensitivity."></textarea><p style="color:var(--mute);font-size:13px;margin:4px 0">Surgery bookings appear on the Surgery calendar, not on clinic days.</p></div><div id="bk_ad"><label>Add-ons</label><div>'+CFG.addons.map(function(f){return '<label style="display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;font-weight:600"><input type="checkbox" class="bk_ad" value="'+f+'" style="width:auto;min-height:0">'+f+'</label>'}).join("")+'</div></div><div id="bn"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="confirmBookD()">Book it</button>';openSheet(h);if(BK_PRE){$("#bs").value=BK_PRE.svc;if(BK_PRE.date)$("#bd").value=BK_PRE.date;BK_PRE=null}chkD()}
@@ -175,6 +175,80 @@ function surgSave(k){var t=clean($("#sg_t").value),tm=$("#sg_tm").value;if(!t)re
 if(SG_EDIT){var s=surgs.find(function(x){return x.id==SG_EDIT});if(s){s.text=t;s.time=tm}}else surgs.push({id:"s"+Date.now(),date:k,time:tm,text:t,by:U?U.name:""});
 save();render();surgDay(k)}
 function surgDel(id){var s=surgs.find(function(x){return x.id==id});if(!s||!confirm("Delete this note?"))return;surgs=surgs.filter(function(x){return x.id!=id});save();render();surgDay(s.date)}
+/* ---------- Partner clinics and referrals ---------- */
+var PARTNERS=[],REFS=[],PCODE="";
+async function loadPartners(){try{var r=await sb.rpc("my_partners");PARTNERS=r.error?[]:(r.data||[])}catch(e){PARTNERS=[]}}
+async function loadRefs(){try{var r=await sb.from("referrals").select("*").order("created_at",{ascending:false});REFS=r.error?[]:(r.data||[])}catch(e){REFS=[]}}
+async function loadRefsRender(){await loadRefs();softRender()}
+function pendingIn(){return REFS.filter(function(r){return r.to_org==ORG&&r.status=="pending"})}
+function updateNav(){var n=pendingIn().length,a=$("#navRefs"),b=$("#navPart");if(!a)return;a.style.display=(PARTNERS.length||REFS.length)?"":"none";a.innerHTML="<b>📨</b>Referrals"+(n?' <span class="chip w">'+n+'</span>':"");b.style.display=U&&U.role=="admin"?"":"none"}
+function ptLabel(t){return (TYPES[t]||TYPES.grooming).label}
+function when(k,t){return hm2(k)+(t!==""&&t!=null?" at "+hm(+t):"")}
+function refSel(){if(!PARTNERS.length)return '';return '<label for="bpt">Book with</label><select id="bpt" onchange="refPick()"><option value="">This clinic (our schedule)</option>'+PARTNERS.map(function(o){return '<option value="'+o.id+'">'+esc(o.name)+' ('+ptLabel(o.org_type)+')</option>'}).join("")+'</select>'}
+function refPick(){var v=$("#bpt").value;if(!v)return;var pid=$("#bp").value;if(!pid){$("#bpt").value="";var n=$("#bn");if(n)n.innerHTML='<div class="note w">Choose an animal first, then pick the clinic.</div>';return}refForm(pid,v)}
+function refPayload(p,svc,date,time,notes){return{animal:{name:p.name,species:p.species||"",breed:p.breed,w:p.w,sex:p.sex,fixed:!!p.fixed,age:age(p),born:p.born,ageTxt:p.ageTxt||"",coat:p.coat||"",flags:p.t.slice(),allergies:p.allergies.map(function(a){return a.cause+": "+a.effect}),medical:p.medical.filter(function(m){return !m.done}).map(function(m){return m.cond+(m.note?" ("+m.note+")":"")}),issues:p.issues.filter(function(m){return !m.done}).map(function(x){return x.area+", "+x.type+(x.note?" ("+x.note+")":"")}),vax:p.vax.map(function(v){return [v[0],v[1]||""]})},owner:{name:p.owner,phone:p.phone,phone2:p.phone2||""},request:{service:svc,date:date,time:time,notes:notes}}}
+function refForm(pid,to){var p=P(pid),o=PARTNERS.find(function(x){return x.id==to});if(!p||!o)return;
+var ex={vet:"e.g. Wellness exam, dental cleaning",rescue:"e.g. Spay, neuter, vaccines",grooming:"e.g. Full groom, nail trim"}[o.org_type]||"What do you need?";
+var h='<h2>Request a booking at '+esc(o.name)+'</h2><p style="color:var(--mute)">'+esc(p.name)+' · '+esc(p.owner)+'. The clinic has to approve this before it goes on their schedule.</p>';
+h+='<label for="rf_to">Clinic</label><select id="rf_to" onchange="refForm(\''+pid+'\',this.value)">'+PARTNERS.map(function(x){return '<option value="'+x.id+'"'+(x.id==to?' selected':'')+'>'+esc(x.name)+'</option>'}).join("")+'</select>';
+h+='<label for="rf_s">What do you need?</label><input id="rf_s" placeholder="'+ex+'"><div class="row"><div><label for="rf_d">Preferred date</label><input id="rf_d" type="date" value="'+off(1)+'"></div><div><label for="rf_t">Preferred time (optional)</label><select id="rf_t"><option value="">Any time</option>';
+for(var t=420;t<=1020;t+=30)h+='<option value="'+t+'">'+hm(t)+'</option>';
+h+='</select></div></div><label for="rf_n">Notes for the clinic</label><textarea id="rf_n" rows="3" placeholder="Anything they should know"></textarea>';
+h+='<div class="note o"><b>This shares:</b> name, species, breed, age, weight, sex, temperament flags, allergies, medical conditions, current issues, vaccine names and dates, and the owner’s name and phone. Nothing else.</div><label style="display:flex;gap:8px;align-items:flex-start;font-weight:600"><input type="checkbox" id="rf_c" style="width:22px;min-height:22px;margin-top:2px">The owner agrees to share this information with this clinic.</label><div id="rf_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="refSend(\''+pid+'\')">Send request</button><button class="btn" style="width:100%;margin-top:8px" onclick="book(\''+pid+'\')">Back to our own schedule</button>';
+openSheet(h)}
+async function refSend(pid){var p=P(pid),to=$("#rf_to").value,s=clean($("#rf_s").value),d=$("#rf_d").value,t=$("#rf_t").value,n=clean($("#rf_n").value);
+if(!s)return fail("rf_err","Say what you need.");if(!d)return fail("rf_err","Choose a preferred date.");if(!$("#rf_c").checked)return fail("rf_err","Confirm the owner agrees to share this information.");
+$("#rf_err").innerHTML='<div class="note o">Sending…</div>';
+var r=await sb.rpc("referral_send",{p_to:to,p_payload:refPayload(p,s,d,t===""?"":+t,n)});if(r.error)return fail("rf_err",esc(r.error.message));
+await loadRefs();closeSheet();view.tab="refs";render()}
+var WL={Ready:"Ready for pickup"};
+function wlab(s){return WL[s]||s}
+function refCard(r,incoming){var a=r.payload.animal,o=r.payload.owner,q=r.payload.request;
+return '<div class="card" style="padding:12px;margin:8px 0"><div class="row" style="align-items:center"><b>'+esc(a.name)+' · '+esc(a.species||"")+' '+esc(a.breed||"")+'</b><span class="chip '+(r.status=="pending"?'a':r.status=="accepted"?'o':'w')+'" style="flex:0">'+(r.status=="pending"?'Waiting for approval':r.status=="accepted"?esc(wlab(r.work_status)):cap(r.status))+'</span></div>'
++'<p style="margin:6px 0">'+(incoming?'From <b>'+esc(r.from_name)+'</b>':'To <b>'+esc(r.to_name)+'</b>')+' · wants <b>'+esc(q.service)+'</b> on '+when(q.date,q.time)+'</p>'
++(r.reply_note?'<p style="margin:4px 0"><b>Reply:</b> '+esc(r.reply_note)+'</p>':'')+(r.work_note?'<p style="margin:4px 0"><b>Clinic notes:</b> '+esc(r.work_note)+'</p>':'')+'</div>'}
+function refsV(){var inc=REFS.filter(function(r){return r.to_org==ORG}),out=REFS.filter(function(r){return r.from_org==ORG}),pend=inc.filter(function(r){return r.status=="pending"});
+var h='<div class="top"><h1>Referrals</h1></div><p style="color:var(--mute);margin-top:-6px">Requests between you and your partner clinics. Start one from Book, by choosing a partner clinic.</p>';
+h+='<h3>Requests to approve</h3>'+(pend.length?pend.map(function(r){var a=r.payload.animal,o=r.payload.owner,q=r.payload.request;
+return '<div class="card" style="padding:12px;margin:8px 0"><b>'+esc(a.name)+' · '+esc(a.species||"")+' '+esc(a.breed||"")+'</b><p style="margin:6px 0">From <b>'+esc(r.from_name)+'</b> · wants <b>'+esc(q.service)+'</b> on '+when(q.date,q.time)+'</p><p style="margin:4px 0">'+esc(a.age||"")+' · '+(a.w?a.w+' lbs · ':'')+esc(a.sex||"")+(a.fixed?', fixed':'')+' · Owner: '+esc(o.name)+' '+esc(o.phone)+'</p>'
++(a.flags&&a.flags.length?'<p style="margin:4px 0"><b>Handling:</b> '+a.flags.map(esc).join(", ")+'</p>':'')+(a.allergies&&a.allergies.length?'<p style="margin:4px 0"><b>Allergies:</b> '+a.allergies.map(esc).join("; ")+'</p>':'')+(a.medical&&a.medical.length?'<p style="margin:4px 0"><b>Medical:</b> '+a.medical.map(esc).join("; ")+'</p>':'')+(a.issues&&a.issues.length?'<p style="margin:4px 0"><b>Current issues:</b> '+a.issues.map(esc).join("; ")+'</p>':'')+(q.notes?'<p style="margin:4px 0"><b>Notes:</b> '+esc(q.notes)+'</p>':'')
++'<button class="btn p" onclick="refAccept(\''+r.id+'\')">Accept and schedule</button> <button class="btn" onclick="refDecline(\''+r.id+'\')">Decline</button></div>'}).join(""):'<p class="empty" style="padding:0">Nothing waiting for approval.</p>');
+h+='<h3 style="margin-top:16px">Sent by us</h3>'+(out.length?out.map(function(r){return refCard(r,false).replace(/<\/div>$/,(r.status=="pending"?'<button class="btn sm" onclick="refCancel(\''+r.id+'\')">Cancel request</button>':'')+'</div>')}).join(""):'<p class="empty" style="padding:0">You have not sent any requests yet.</p>');
+var done=inc.filter(function(r){return r.status!="pending"}).slice(0,15);
+h+='<h3 style="margin-top:16px">Answered requests</h3>'+(done.length?done.map(function(r){return refCard(r,true)}).join(""):'<p class="empty" style="padding:0">None yet.</p>');return h}
+function refDecline(id){openSheet('<h2>Decline request</h2><label for="rd_n">Reason (optional, sent to them)</label><input id="rd_n" placeholder="e.g. Fully booked that week"><div id="rd_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="refDeclineSave(\''+id+'\')">Decline</button>')}
+async function refDeclineSave(id){var r=await sb.rpc("referral_respond",{p_id:id,p_accept:false,p_note:clean($("#rd_n").value)});if(r.error)return fail("rd_err",esc(r.error.message));await loadRefs();closeSheet();render()}
+async function refCancel(id){if(!confirm("Cancel this request?"))return;var r=await sb.rpc("referral_cancel",{p_id:id});if(r.error){alert(r.error.message);return}await loadRefs();render()}
+function refAccept(id){var r=REFS.find(function(x){return x.id==id});if(!r)return;var q=r.payload.request,a=r.payload.animal,keys=Object.keys(CFG.svc),svc=keys.find(function(k){return k!="Other"&&q.service.toLowerCase().indexOf(k.toLowerCase().split(" ")[0])>-1})||(keys.indexOf("Other")>-1?"Other":keys[0]);
+var h='<h2>Schedule '+esc(a.name)+'</h2><p style="color:var(--mute)">From '+esc(r.from_name)+', wants '+esc(q.service)+'. Pick when it goes on your schedule.</p><label for="ra_s">'+(CFG.kind=="day"?"Procedure":"Appointment type")+'</label><select id="ra_s" onchange="refChk()">'+keys.map(function(k){return '<option'+(k==svc?' selected':'')+'>'+k+'</option>'}).join("")+'</select>';
+if(CFG.kind=="cal")h+='<label for="ra_g">'+CFG.provider.charAt(0).toUpperCase()+CFG.provider.slice(1)+'</label><select id="ra_g" onchange="refChk()">'+STAFF.filter(function(s){return s.on}).map(function(s){return '<option value="'+s.id+'">'+s.name+'</option>'}).join("")+'</select>';
+h+='<div class="row"><div><label for="ra_d">Date</label><input id="ra_d" type="date" value="'+q.date+'" onchange="refChk()"></div><div><label for="ra_t">'+(CFG.kind=="day"?"Drop-off time":"Start")+'</label><select id="ra_t" onchange="refChk()">';
+var def=q.time!==""&&q.time!=null?+q.time:(CFG.kind=="day"?480:540);for(var t=(CFG.kind=="day"?420:START);t<=(CFG.kind=="day"?720:960);t+=15)h+='<option value="'+t+'"'+(t==def||(t<def&&t+15>def)?' selected':'')+'>'+hm(t)+'</option>';
+h+='</select></div></div><label for="ra_n">Note back to them (optional)</label><input id="ra_n" placeholder="e.g. Bring records, no food after midnight"><div id="ra_w"></div><div id="ra_err"></div><button class="btn p" style="width:100%;margin-top:10px" onclick="refAcceptSave(\''+id+'\')">Accept and add to schedule</button>';
+REFACC=id;openSheet(h);refChk()}
+var REFACC=null;
+function refVals(){var r=REFS.find(function(x){return x.id==REFACC}),a=r.payload.animal,svc=$("#ra_s").value,fake={w:+a.w||1,coat:COAT[a.coat]?a.coat:"Medium",over:0,species:a.species};return{r:r,svc:svc,staff:$("#ra_g")?$("#ra_g").value:"",date:$("#ra_d").value,start:+$("#ra_t").value,dur:CFG.est(fake,svc)}}
+function refChk(){if(!$("#ra_s"))return;var v=refVals(),n=[];if(CFG.kind=="cal"&&conflict(v))n.push('<div class="note w">That '+CFG.provider+' already has an appointment then. Pick another time.</div>');
+if(CFG.kind=="day"&&v.date&&dayCount(v.date)>=capOf(v.date))n.push('<div class="note w">That day is full ('+dayCount(v.date)+' of '+capOf(v.date)+'). You can still accept it.</div>');$("#ra_w").innerHTML=n.join("")}
+async function refAcceptSave(id){var v=refVals(),r=v.r,a=r.payload.animal,o=r.payload.owner,q=r.payload.request;if(!v.date)return fail("ra_err","Choose a date.");if(CFG.kind=="cal"&&!v.staff)return fail("ra_err","Add a "+CFG.provider+" in the Team tab first.");if(CFG.kind=="cal"&&conflict(v))return fail("ra_err","That time is taken. Pick another.");
+var note="Booked "+when(v.date,v.start)+($("#ra_n").value.trim()?" · "+clean($("#ra_n").value):"");$("#ra_err").innerHTML='<div class="note o">Saving…</div>';
+var rs=await sb.rpc("referral_respond",{p_id:id,p_accept:true,p_note:note});if(rs.error)return fail("ra_err",esc(rs.error.message));
+var dg=String(o.phone).replace(/\D/g,""),p=pets.find(function(x){return String(x.phone).replace(/\D/g,"")==dg&&x.name.toLowerCase()==String(a.name).toLowerCase()});
+if(!p){p={id:"r"+r.id,name:a.name,breed:a.breed||"Unknown",w:+a.w||1,coat:CFG.coat?(COAT[a.coat]?a.coat:"Medium"):"",born:+a.born||new Date().getFullYear()-2,owner:o.name,phone:o.phone,t:(a.flags||[]).slice(),notes:"Referred from "+r.from_name+(q.notes?". "+q.notes:"."),over:0,every:0,vax:(a.vax||[]).map(function(x){return [x[0],x[1]||"",null,""]}),last:null,lastNote:"",phone2:o.phone2||"",ecName:"",ecPhone:"",ecRel:"",extra:[],sex:a.sex||"",fixed:!!a.fixed,sens:[],nails:"",dogs:"",
+allergies:(a.allergies||[]).map(function(s){var k=s.indexOf(": ");return{cause:k>-1?s.slice(0,k):s,effect:k>-1?s.slice(k+2):"Not specified"}}),medical:(a.medical||[]).map(function(s){return{cond:s,note:"Referred",date:off(0),done:false}}),issues:(a.issues||[]).map(function(s){return{area:"Skin all over",type:"Other",note:s,date:off(0),done:false}}),species:CFG.species?(a.species||"Dog"):undefined,src:CFG.src?"Referred from "+r.from_name:undefined};if(CFG.ageMode=="approx"&&a.ageTxt)p.ageTxt=a.ageTxt;pets.push(p)}
+var ap={id:"a"+Date.now(),pet:p.id,staff:v.staff,date:v.date,start:v.start,dur:v.dur,svc:v.svc,status:"Booked",rec:0,note:"Referral from "+r.from_name+": "+q.service+(q.notes?" ("+q.notes+")":""),ref:r.id,refSent:"Booked"};if(v.svc=="Surgery")ap.snote=q.service+(q.notes?": "+q.notes:"");appts.push(ap);
+view.day=v.date;view.tab=v.svc=="Surgery"&&CFG.kind=="day"?"surg":"sched";if(view.tab=="surg")view.sm=v.date.slice(0,7)+"-01";save();await loadRefs();closeSheet();render()}
+var RSYNC=false;
+async function syncRefs(){if(RSYNC||!sb||!ORG)return;RSYNC=true;try{var ch=false;for(var i=0;i<appts.length;i++){var a=appts[i];if(a.ref&&a.refSent!=a.status){var r=await sb.rpc("referral_progress",{p_id:a.ref,p_work:a.status,p_note:(a.status=="Ready"||a.status=="Completed")&&a.co&&a.co.did?a.co.did:null});if(!r.error){a.refSent=a.status;ch=true}}}if(ch){save();await loadRefs()}}catch(e){}RSYNC=false}
+/* Partners tab (admins only) */
+function partV(){var h='<div class="top"><h1>Partner clinics</h1></div><p style="color:var(--mute);margin-top:-6px">Link up with another clinic on Alunify so you can send each other booking requests. Each request has to be approved before it goes on a schedule.</p>';
+h+='<div class="card"><h3 style="margin-top:0">Your partner code</h3><p style="margin:4px 0;color:var(--mute)">Give this code to another clinic’s admin. They enter it under Link a partner. Only admins can see it.</p><div id="pt_code">'+(PCODE?'<p style="font-size:22px;font-weight:700;letter-spacing:1px;margin:8px 0">'+esc(PCODE)+'</p>':'')+'</div><button class="btn sm" onclick="partShow()">'+(PCODE?'Refresh':'Show my code')+'</button> <button class="btn sm" onclick="partNew()">Make a new code</button></div>';
+h+='<div class="card" style="margin-top:10px"><h3 style="margin-top:0">Link a partner</h3><label for="pt_in">Their partner code</label><input id="pt_in" placeholder="PRT-XXXXXXXX" autocomplete="off"><div id="pt_msg"></div><button class="btn p" style="margin-top:8px" onclick="partLink()">Link</button></div>';
+h+='<h3 style="margin-top:16px">Your partners</h3>'+(PARTNERS.length?PARTNERS.map(function(o){return '<div class="card" style="padding:12px;margin:8px 0"><div class="row" style="align-items:center"><div><b>'+esc(o.name)+'</b> <span class="chip">'+ptLabel(o.org_type)+'</span></div><button class="btn sm" style="flex:0" onclick="partUnlink(\''+o.id+'\')">Remove</button></div></div>'}).join(""):'<p class="empty" style="padding:0">No partners yet.</p>');return h}
+async function partShow(){var r=await sb.rpc("partner_code_get");if(r.error){alert(r.error.message);return}PCODE=r.data;render()}
+async function partNew(){if(!confirm("Make a new code? The old code stops working for new links. Existing partners stay linked."))return;var r=await sb.rpc("partner_code_new");if(r.error){alert(r.error.message);return}PCODE=r.data;render()}
+async function partLink(){var c=clean($("#pt_in").value);if(!c)return fail("pt_msg","Enter their partner code.");var r=await sb.rpc("partner_link",{p_code:c});if(r.error)return fail("pt_msg",esc(r.error.message));await loadPartners();await loadRefs();render();var m=$("#pt_msg");if(m)m.innerHTML='<div class="note o">Linked with '+esc(r.data)+'.</div>'}
+async function partUnlink(id){if(!confirm("Remove this partner? Existing requests stay on record."))return;var r=await sb.rpc("partner_unlink",{p_org:id});if(r.error){alert(r.error.message);return}await loadPartners();render()}
 var pets,appts,sent,view={tab:"sched",day:off(0),pet:"p1",q:""};
 function seed(){
 pets=[
@@ -223,9 +297,9 @@ function tchips(p){return p.t.map(function(t){var bad=/bite|muzzle|reactive|two 
 function flagged(p,date){return vaxIssues(p,date).length>0||p.medical.some(function(m){return !m.done})||p.issues.some(function(x){return !x.done})||/^Reactive/.test(p.dogs)||p.t.some(function(t){return /bite|muzzle|reactive/i.test(t)})}
 function futureAppt(pid){return appts.some(function(a){return a.pet==pid&&a.date>=off(0)&&a.status!="No-show"})}
 
-function render(){if(!gate())return;$("#navTeam").style.display=U.role=="admin"?"":"none";
+function render(){if(!gate())return;$("#navTeam").style.display=U.role=="admin"?"":"none";updateNav();
 document.querySelectorAll("nav button").forEach(function(b){b.classList.toggle("on",b.dataset.t==view.tab)});
-var m=$("#main");m.innerHTML=who()+(view.tab=="sched"?sched():view.tab=="surg"&&CFG.kind=="day"?surgV():view.tab=="pets"?petsV():view.tab=="team"&&U.role=="admin"?teamV():msgs())}
+var m=$("#main");m.innerHTML=who()+(view.tab=="sched"?sched():view.tab=="refs"?refsV():view.tab=="part"&&U.role=="admin"?partV():view.tab=="surg"&&CFG.kind=="day"?surgV():view.tab=="pets"?petsV():view.tab=="team"&&U.role=="admin"?teamV():msgs())}
 function $(s){return document.querySelector(s)}
 
 function sched(){if(CFG.kind=="day")return dayV();if(!STAFF.some(function(s){return s.on}))return '<div class="top"><h1>Schedule</h1></div><div class="card"><p>No '+CFG.provider+'s yet. '+(U.role=="admin"?'Add employees in the Team tab and tick “Appears on the calendar as a '+CFG.provider+'”.':'Ask an admin to add a '+CFG.provider+'.')+'</p></div>';
@@ -414,7 +488,7 @@ if(r.data&&r.data.length){DB.ver=r.data[0].version;DB.base=mine;ok=true;ind("Sav
 var g=await sb.from("org_data").select("data,version").eq("org_id",ORG).single();if(g.error)throw g.error;
 var th=norms(g.data.data||{});DB.ver=g.data.version;applyData(mergeData(DB.base,mine,th));DB.base=clone(th);norm();softRender()}}
 catch(e){ok=false}
-DB.busy=false;if(!ok){ind("Not saved yet, retrying…");setTimeout(save,4000)}else if(DB.again){DB.again=false;save()}}
+DB.busy=false;if(!ok){ind("Not saved yet, retrying…");setTimeout(save,4000)}else{if(DB.again){DB.again=false;save()}syncRefs()}}
 function remote(row){if(!row||row.version<=DB.ver)return;var th=norms(row.data||{});
 if(DB.timer||DB.busy)applyData(mergeData(DB.base,snap(),th));else applyData(clone(th));
 DB.ver=row.version;DB.base=clone(th);norm();softRender()}
@@ -422,8 +496,8 @@ async function pull(){if(!ORG)return;try{var r=await sb.from("org_data").select(
 function subscribe(){if(CHAN){sb.removeChannel(CHAN);CHAN=null}
 CHAN=sb.channel("org-"+ORG).on("postgres_changes",{event:"*",schema:"public",table:"org_data",filter:"org_id=eq."+ORG},pull)
 .on("postgres_changes",{event:"*",schema:"public",table:"profiles",filter:"org_id=eq."+ORG},refreshMeta)
-.on("postgres_changes",{event:"*",schema:"public",table:"organizations",filter:"id=eq."+ORG},refreshMeta).subscribe();
-clearInterval(POLL);POLL=setInterval(pull,60000)}
+.on("postgres_changes",{event:"*",schema:"public",table:"organizations",filter:"id=eq."+ORG},refreshMeta).on("postgres_changes",{event:"*",schema:"public",table:"referrals"},loadRefsRender).subscribe();
+clearInterval(POLL);POLL=setInterval(function(){pull();loadRefs().then(softRender)},60000)}
 async function refreshMeta(){if(!U||U.role=="owner"||!ORG)return;
 var o=await sb.from("organizations").select("*").eq("id",ORG).maybeSingle(),p=await sb.from("profiles").select("*").eq("id",U.id).maybeSingle();
 if(o.error||p.error)return;
@@ -471,7 +545,7 @@ var og=await sb.from("organizations").select("*").eq("id",P0.org_id).maybeSingle
 if(!og)return deny("Your organization could not be found.");
 if(og.status=="paused")return deny("This organization’s account is paused. Please contact Alunify support.");
 if(og.status!="active")return deny("This organization’s account has been closed.");
-U=P0;ORG=P0.org_id;ORGROW=og;setType(og.org_type);await loadTeam();await loadData();buildStaff();norm();
+U=P0;ORG=P0.org_id;ORGROW=og;setType(og.org_type);await loadTeam();await loadData();buildStaff();norm();await loadPartners();await loadRefs();
 view.tab="sched";view.day=off(0);view.staff=null;view.q="";view.pet=pets.length?pets[0].id:null;subscribe();show("app");render()}
 catch(e){showAuth("Couldn’t reach the server. Check your connection and try again.")}}
 function init(){if(!window.supabase){document.body.innerHTML='<p style="padding:24px">The sign-in service could not load. Check your connection and refresh.</p>';return}
@@ -670,10 +744,10 @@ h+='<label for="vn">'+CFG.visitNoteL+'</label><textarea id="vn" rows="3">'+a.not
 openSheet(h)}
 function setS(id,t){var a=appts.find(function(x){return x.id==id});if(t=="Checked in"&&!a.ci){checkIn(id);return}if(t=="Ready"&&!a.co){checkOut(id);return}a.status=t;save();render();detail(id)}
 function saveNote(id){var a=appts.find(function(x){return x.id==id});a.note=$("#vn").value;if(a.note){P(a.pet).lastNote=a.note;P(a.pet).last=a.date}save();closeSheet();render()}
-function del(id){appts=appts.filter(function(x){return x.id!=id});save();closeSheet();render()}
+function del(id){var a0=appts.find(function(x){return x.id==id});if(a0&&a0.ref&&sb)sb.rpc("referral_progress",{p_id:a0.ref,p_work:"Cancelled",p_note:null});appts=appts.filter(function(x){return x.id!=id});save();closeSheet();render()}
 
 function book(pid){if(CFG.kind=="day")return bookD(pid);
-var h='<h2>Book appointment</h2><label for="bq">Find client</label><input id="bq" type="search" placeholder="Search owner name, pet name, or phone" oninput="bFilter()" autocomplete="off"><div id="bm" style="color:var(--mute);font-size:13px;margin-top:4px"></div><label for="bp">'+CFG.Animal+'</label><select id="bp" size="4" onchange="bPet()">'+petOpts("",pid||view.pet)+'</select>';
+var h='<h2>Book appointment</h2><label for="bq">Find client</label><input id="bq" type="search" placeholder="Search owner name, pet name, or phone" oninput="bFilter()" autocomplete="off"><div id="bm" style="color:var(--mute);font-size:13px;margin-top:4px"></div><label for="bp">'+CFG.Animal+'</label><select id="bp" size="4" onchange="bPet()">'+petOpts("",pid||view.pet)+'</select>'+refSel();
 h+='<label for="bs">Appointment type</label><select id="bs" onchange="chk()">'+Object.keys(SVC).map(function(k){return '<option>'+k+'</option>'}).join("")+'</select>';
 h+='<label for="bg">'+CFG.provider.charAt(0).toUpperCase()+CFG.provider.slice(1)+'</label><select id="bg" onchange="chk()">'+STAFF.filter(function(s){return s.on}).map(function(s){return '<option value="'+s.id+'">'+s.name+' ('+s.role+')</option>'}).join("")+'</select>';
 h+='<label for="bu">Time allotted (minutes)</label><div class="row"><input id="bu" type="number" min="15" step="5" inputmode="numeric" oninput="BOV=true;chk()"><button class="btn sm" style="flex:0;white-space:nowrap" onclick="BOV=false;chk()">Use suggestion</button></div>';
