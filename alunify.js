@@ -774,4 +774,5 @@ var n=r?(r>12?2:4):1;for(var i=0;i<n;i++)appts.push({id:"a"+Date.now()+i,pet:v.p
 v.p.every=r||v.p.every;view.day=v.date;view.tab="sched";save();closeSheet();render()}
 
 document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){if(b.dataset.t=="out"){logout();return}view.tab=b.dataset.t;closeSheet();render()}});
-$("#sheet").addEventListener("input",coInput);$("#sheet").addEventListener("change",coInput);setType("grooming");init();
+$("#sheet").addEventListener("input",coInput);$("#sheet").addEventListener("change",coInput);
+/* Startup moved to the end of alunify-plus.js */
